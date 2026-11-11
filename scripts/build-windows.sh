@@ -53,7 +53,7 @@ done
   -I"$LIBUSB_ROOT/include" -I"$LTM_ROOT" -I"$STB_ROOT" \
   "$REPO_ROOT/src/main.cpp" "$OBJ"/*.o \
   "$LIBUSB_ROOT/MinGW64/static/libusb-1.0.dll.a" \
-  -lcomctl32 -lcomdlg32 -lshell32 -lbcrypt -lole32 -luuid \
+  -lcomctl32 -lcomdlg32 -lshell32 -ladvapi32 -lbcrypt -lole32 -luuid \
   -static-libgcc -static-libstdc++ -o "$OUT/NeutronScreenMagic.exe"
 
 cp "$LIBUSB_ROOT/MinGW64/dll/libusb-1.0.dll" "$OUT/"
@@ -62,6 +62,18 @@ cp "$REPO_ROOT/src/"* "$OUT/Source/"
 cp "$REPO_ROOT/scripts/build-windows.sh" "$OUT/Source/"
 cp "$REPO_ROOT/assets/neutron-screen-icon.svg" "$OUT/Source/assets/"
 cp "$REPO_ROOT/LICENSES/"*.txt "$OUT/LICENSES/"
+
+dotnet publish "$REPO_ROOT/telemetry-helper/NeutronTelemetryHelper.csproj" \
+  -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -o "$REPO_ROOT/telemetry-helper/publish"
+cp "$REPO_ROOT/telemetry-helper/publish/NeutronTelemetryHelper.exe" "$OUT/"
+
+if [[ -f "$REPO_ROOT/PawnIO_setup.exe" ]]; then
+  cp "$REPO_ROOT/PawnIO_setup.exe" "$OUT/"
+else
+  echo "PawnIO_setup.exe not found; copy the official PawnIO setup utility into the repository root before packaging." >&2
+fi
 
 echo "Built $OUT/NeutronScreenMagic.exe"
 

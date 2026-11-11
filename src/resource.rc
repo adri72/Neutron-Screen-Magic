@@ -2,8 +2,8 @@
 IDI_NEUTRON ICON "../assets/neutron-screen.ico"
 
 1 VERSIONINFO
- FILEVERSION 0,4,0,0
- PRODUCTVERSION 0,4,0,0
+ FILEVERSION 0,8,0,0
+ PRODUCTVERSION 0,8,0,0
  FILEOS 0x40004
  FILETYPE 0x1
 BEGIN
@@ -12,12 +12,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Neutron Screen Magic"
-      VALUE "FileDescription", "Neutron Screen Magic portable USB display utility"
-      VALUE "FileVersion", "0.4.0"
+      VALUE "FileDescription", "Neutron Screen Magic 0.8"
+      VALUE "FileVersion", "0.8.0"
       VALUE "InternalName", "NeutronScreenMagic"
       VALUE "OriginalFilename", "NeutronScreenMagic.exe"
       VALUE "ProductName", "Neutron Screen Magic"
-      VALUE "ProductVersion", "0.4.0"
+      VALUE "ProductVersion", "0.8.0"
     END
   END
   BLOCK "VarFileInfo"

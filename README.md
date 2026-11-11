@@ -1,37 +1,104 @@
-# Neutron Screen Magic 0.4
+# Neutron Screen Magic 0.8
 
-Neutron Screen Magic is a small, portable Windows application that sends a static image directly to the **XYZ Neutron X Pro** internal USB display. It does not require XYZ Nexus to remain open, does not run a hardware-monitoring engine, and uses essentially 0% CPU while idle.
+Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X Pro** internal USB display. It communicates directly with the panel, without requiring XYZ Nexus to remain open, and offers two operating modes:
 
-The display remembers its last frame, so the image remains visible after the application exits or releases the USB connection.
+- **Wallpaper:** sends a static image to the 462 × 1920 panel. The display retains the final frame and the app can exit with essentially zero ongoing CPU or memory use.
+- **Telemetry dashboard:** renders a black live dashboard with available CPU, GPU, memory, storage, network, power, and fan sensors.
 
 > [!IMPORTANT]
-> This build is for the display controller identified as **USB VID `33C3`, PID `0E02`**. It has been tested with the XYZ Neutron X Pro. Do not change the driver of other devices just because their names look similar.
+> This build is for the controller identified as USB VID `33C3`, PID `0E02`. It has been tested with the XYZ Neutron X Pro. Do not change the driver of another device merely because its name looks similar.
 
-## Download and run
+## Download and quick start
 
-1. Download [`NeutronScreenMagic-0.4-Portable.zip`](dist/NeutronScreenMagic-0.4-Portable.zip).
-2. Extract the complete ZIP to a writable folder. Keep `NeutronScreenMagic.exe` and `libusb-1.0.dll` together.
-3. Fully exit XYZ Nexus so that it is not holding the display interface.
+1. Download [`NeutronScreenMagic-0.8-Portable.zip`](dist/NeutronScreenMagic-0.8-Portable.zip).
+2. Extract the **complete** ZIP to a writable folder.
+3. Fully exit XYZ Nexus, including its notification-area process.
 4. Run `NeutronScreenMagic.exe`.
-5. Browse for an image, choose a display mode, and select **Apply to screen**.
+5. Select **Wallpaper** or **Telemetry dashboard**.
 
-Windows may show a Microsoft Defender SmartScreen warning because this independently built executable is not code-signed. Review the source and build it yourself if preferred. The SHA-256 of the packaged 0.4 ZIP is:
+Keep the executable, helper, `libusb-1.0.dll`, and `PawnIO_setup.exe` together. Preferences are written to `settings.ini` beside the app.
+
+Windows may show a SmartScreen warning because Neutron Screen Magic is independently built and is not code-signed. The SHA-256 of the packaged 0.8 ZIP is:
 
 ```text
-b37d509a55a3dc8ed2521d2c2d938d9482b2054bebdd1adf0cc393ec5b1f23f4
+d774b1ec836bfbb28ad6cc426993beff4031d4497944a27010274376fd0990ef
 ```
 
-## One-time WinUSB driver setup
+## Telemetry and PawnIO
 
-Neutron Screen Magic talks to the panel through [libusb](https://libusb.info/). On Windows, the display's image-transfer interface must therefore be bound to Microsoft's built-in **WinUSB** driver.
+Telemetry mode uses the bundled `NeutronTelemetryHelper.exe` and [LibreHardwareMonitor 0.9.6](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) to discover the sensors exposed by the computer. Some measurements—especially CPU temperature, CPU package power, and motherboard fan headers—require safe low-level hardware access. For those measurements, LibreHardwareMonitor 0.9.6 uses **PawnIO**.
 
-The simplest setup tool is [Zadig](https://zadig.akeo.ie/), a signed utility from the libwdi/libusb project. Zadig does not guess the application protocol. It lists the USB interfaces Windows reports, lets you choose one, and installs a compatible driver package for that exact interface. Neutron Screen Magic then uses libusb over WinUSB.
+### What PawnIO does
+
+PawnIO is a digitally signed Windows hardware-access driver. It provides a controlled bridge between the user-mode sensor library and hardware interfaces that ordinary applications cannot read directly. Neutron Screen Magic does not use PawnIO to control fans, change voltages, alter firmware settings, or send data over the network; it uses it only to read sensor values made available through LibreHardwareMonitor.
+
+PawnIO and WinUSB serve different purposes:
+
+| Component | Purpose |
+|---|---|
+| **WinUSB** on interface MI_00 | Sends completed images from Neutron Screen Magic to the USB display |
+| **PawnIO** | Allows LibreHardwareMonitor to read low-level PC sensor telemetry |
+
+Wallpaper mode requires WinUSB but **does not require PawnIO or administrator permission**.
+
+### Installing PawnIO
+
+On the first attempt to start telemetry, Neutron Screen Magic checks whether PawnIO is installed and offers to run the included official installer:
+
+1. Accept the installation prompt.
+2. Approve the Windows administrator/UAC prompt.
+3. Restart Windows only if the installer requests it.
+4. Open Neutron Screen Magic and start **Telemetry dashboard** again.
+
+You can also run `PawnIO_setup.exe` manually before starting telemetry. Its SHA-256 is:
+
+```text
+a3a46226c5e2824f4cdd42be0eecbabfc672c86f7889710f5ab1e6ad385b47a0
+```
+
+The bundled setup program is the official signed PawnIO installer distributed with LibreHardwareMonitor 0.9.6. PawnIO is installed once as the Windows service `PawnIO`. It remains installed independently of the portable app, so deleting the Neutron Screen Magic folder does not remove it.
+
+### Removing PawnIO
+
+Run the included `PawnIO_setup.exe` as Administrator and use its uninstall operation. Removing PawnIO disables the low-level CPU temperature, CPU package power, and motherboard fan readings until it is installed again; GPU and operating-system counters may still remain available.
+
+Version 0.8 does **not** install or extract WinRing0 and does not create `NeutronTelemetryHelper.sys`. Earlier experimental telemetry builds used the older driver path and should be replaced with 0.8.
+
+### What telemetry mode shows
+
+- CPU and GPU temperatures and load, when exposed
+- CPU and GPU fan speeds in their corresponding cards
+- Memory use and disk activity
+- CPU and GPU package power, when exposed
+- Network download and upload rates
+- Additional detected cooling fans, two per rotating page
+
+The Cooling section automatically excludes the fan readings already used by the CPU and GPU cards. Options control whether 0-RPM fans are shown, the dashboard refresh interval, and the fan-page duration. A dash means the required sensor is not exposed or not currently available; it is different from a measured value of zero.
+
+The helper makes no network connections. It writes a temporary local sensor snapshot beside the application while telemetry is running and removes it when telemetry stops.
+
+## Wallpaper mode
+
+Choose an image and one of four layout modes:
+
+- **Fill:** preserves proportions and crops excess edges.
+- **Fit:** preserves the complete image and adds black bars if needed.
+- **Center:** keeps native pixel dimensions and centers the image.
+- **Stretch:** scales the image to the complete panel dimensions.
+
+The screen retains its last frame after the app exits. This is normal and lets a static wallpaper remain visible with no resident process.
+
+## One-time WinUSB setup
+
+Neutron Screen Magic sends frames through [libusb](https://libusb.info/). The display's image-transfer interface must therefore use Microsoft's built-in **WinUSB** driver.
+
+The simplest setup tool is [Zadig](https://zadig.akeo.ie/), a signed utility from the libwdi/libusb project. Zadig lists the USB interfaces reported by Windows and installs a compatible driver package for the exact interface selected.
 
 1. Close XYZ Nexus and Neutron Screen Magic.
-2. Download Zadig from its [official website](https://zadig.akeo.ie/) and run it as Administrator.
-3. In Zadig, choose **Options → List All Devices**.
+2. Download Zadig from its official website and run it as Administrator.
+3. Select **Options → List All Devices**.
 4. Select **`HL-VMAX-USB-Device (Interface 0)`**.
-5. Verify all three fields before continuing:
+5. Verify the following values before proceeding:
 
    | Field | Required value |
    |---|---|
@@ -40,87 +107,81 @@ The simplest setup tool is [Zadig](https://zadig.akeo.ie/), a signed utility fro
    | Interface | `00` |
    | Target driver | `WinUSB` |
 
-6. Select **Install Driver** or **Replace Driver**, then wait for Zadig to finish.
-7. Reopen Neutron Screen Magic and apply an image.
+6. Select **Install Driver** or **Replace Driver** and wait for completion.
+7. Reopen Neutron Screen Magic.
 
-### Leave Interface 1 alone
+### Leave Interface 1 unchanged
 
-The device is composite and exposes two distinct interfaces. Only the image interface should be changed:
+The device is composite and exposes two separate interfaces:
 
-| Interface | USB identity | Purpose | Driver |
+| Interface | USB identity | Purpose | Required driver |
 |---|---|---|---|
 | **Interface 0 / MI_00** | `33C3:0E02:00` | Image transfer | **WinUSB** |
 | Interface 1 / MI_01 | `33C3:0E02:01` | USB serial / COM port | Leave as `usbser` |
 
-Do **not** replace the driver for Interface 1 or the COM port. If the app cannot open the display, recheck Interface 0 in Zadig and make sure XYZ Nexus is fully closed.
+Do not replace the driver for Interface 1. If the serial/COM device stops working, restore the vendor/`usbser` driver on MI_01.
 
-To return to the vendor configuration later, use Device Manager to update or roll back the driver for the same Interface 0 device, or reinstall the official XYZ software/driver package. Do not remove drivers for unrelated USB devices.
-
-## How the device and driver were identified
+## How the display interface was identified
 
 The working configuration was established by matching several independent pieces of evidence:
 
-- Windows Device Manager and `pnputil /enum-devices /connected /deviceids` exposed the controller's hardware IDs, composite interfaces, and the `MI_00`/`MI_01` split.
-- The installed XYZ Nexus components identified an ArtInChip USB-display implementation and libusb-based transport.
-- The open-source [ArtInChip Linux SDK](https://github.com/ArtInChip/artinchip-linux) documented the matching USB display protocol and authentication flow under the MIT license.
-- [libusb](https://github.com/libusb/libusb) provided portable user-mode USB access. Its Windows documentation recommends WinUSB as a supported backend.
-- [Zadig/libwdi](https://github.com/pbatard/libwdi) installed the WinUSB binding for **only MI_00**. The successful driver change did not modify the serial interface.
+- Windows Device Manager and `pnputil /enum-devices /connected /deviceids` exposed the hardware IDs, composite interfaces, and MI_00/MI_01 split.
+- Installed XYZ Nexus components identified an ArtInChip USB-display implementation and libusb-based transport.
+- The open-source [ArtInChip Linux SDK](https://github.com/ArtInChip/artinchip-linux) documented the matching display protocol and authentication flow.
+- [libusb](https://github.com/libusb/libusb) supplied portable user-mode USB access, with WinUSB as its Windows backend.
+- [Zadig/libwdi](https://github.com/pbatard/libwdi) installed WinUSB for MI_00 only.
 
-WinUSB is only the transport layer. Neutron Screen Magic implements the controller's authentication, image preparation, JPEG encoding, packet framing, and transfer sequence itself.
+WinUSB is only the transport layer. Neutron Screen Magic implements the controller authentication, image preparation, JPEG encoding, packet framing, and transfer sequence.
 
-## Display modes
+## Options, state restoration, and screenshots
 
-- **Fill (crop):** preserves proportions and crops the excess edges.
-- **Fit:** preserves the complete image and adds black bars when needed.
-- **Center:** keeps native pixel dimensions and centers the image.
-- **Stretch:** scales the image to the panel's full dimensions.
+Options are grouped into **General**, **Wallpaper**, and **Telemetry** tabs. They include Windows startup, start minimized, last-mode restoration, exit after applying a wallpaper, minimize to the notification area, automatic display reconnection, 0-RPM fan visibility, dashboard refresh rate, and cooling-page duration.
 
-## Options and portability
+The app remembers whether Wallpaper or Telemetry was last active and can restore that state at startup. Restoring telemetry can trigger the administrator permission prompt required by its sensor helper.
 
-- **Start with Windows** adds a per-user startup entry. Turning it off removes that entry.
-- **Start minimized** hides the main window when launched at Windows startup.
-- **Apply the last image automatically at startup** resends the remembered image.
-- **Exit after applying** is **off by default**. When enabled, the app closes after the panel accepts the image; the panel retains the final frame.
-- **Close to the notification area** applies while resident mode is enabled.
-- **Reconnect automatically** retries if the display disconnects while the app is resident.
+**Save screenshot** writes the exact 462 × 1920 dashboard or wallpaper frame currently sent to the panel. PNG and JPEG are supported. **Pause telemetry** leaves the current frame visible while suspending dashboard updates.
 
-Preferences and the selected image path are stored in `settings.ini` beside the executable. There is no installer, service, telemetry, network connection, or continuous rendering loop. The optional startup toggle is the only feature that writes to the registry.
+Choosing **Exit**, pressing Alt+F4, or selecting Exit from the notification-area menu fully terminates the main application and sensor helper.
 
 ## Troubleshooting
 
 **“Could not open VID 33C3 / PID 0E02”**
 
-- Confirm that Zadig shows WinUSB on `HL-VMAX-USB-Device (Interface 0)` with interface value `00`.
-- Fully exit XYZ Nexus, including any tray process, then reconnect the display or restart Neutron Screen Magic.
-- Keep `libusb-1.0.dll` beside the EXE.
-- If the display is missing from Windows entirely, reconnect its internal USB cable or power-cycle the computer.
+- Confirm that Zadig shows WinUSB on Interface 0 with interface value `00`.
+- Fully exit XYZ Nexus, reconnect the display, and reopen Neutron Screen Magic.
+- Keep `libusb-1.0.dll` beside the executable.
 
-**The image stays after the app closes**
+**CPU temperature, CPU power, or motherboard fans are missing**
 
-That is expected. The controller retains the last frame. Apply another image to replace it.
+- Confirm PawnIO is installed, then restart telemetry.
+- Restart Windows if the PawnIO installer requested it.
+- A particular sensor can only be shown if the motherboard, controller, and LibreHardwareMonitor expose it.
+- Do not add Defender exclusions. Version 0.8 is designed to use the current signed PawnIO path instead of WinRing0.
 
-**The serial/COM device stopped working**
+**The image remains after the app exits**
 
-Check whether WinUSB was accidentally installed on Interface 1. Restore the vendor/`usbser` driver on MI_01; WinUSB belongs only on MI_00.
+This is expected. The display controller retains its final frame. Apply another wallpaper or start telemetry to replace it.
 
 ## Building from source
 
-The checked-in binary was built as a native 64-bit Windows application with LLVM-MinGW. The build also uses:
+The main app is a native 64-bit Windows application built with LLVM-MinGW. The sensor helper is a self-contained .NET application using LibreHardwareMonitor 0.9.6.
+
+Main dependencies include:
 
 - [libusb](https://github.com/libusb/libusb)
 - [LibTomMath](https://github.com/libtom/libtommath)
-- [stb](https://github.com/nothings/stb) image, resize, and JPEG helpers
-- ImageMagick's `magick` or `convert` command to create the multi-resolution Windows icon
+- [stb](https://github.com/nothings/stb)
+- [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+- [PawnIO](https://pawnio.eu/)
 
-Place the dependencies in `.deps/` as described by [`scripts/build-windows.sh`](scripts/build-windows.sh), or override their paths with environment variables, then run the script from a Bash-compatible shell:
+Place the native dependencies under `.deps/` or override their paths with the environment variables accepted by [`scripts/build-windows.sh`](scripts/build-windows.sh), then run:
 
 ```bash
 ./scripts/build-windows.sh
 ```
 
-The result is written to `out/Portable/`. Third-party notices are retained in [`LICENSES`](LICENSES), and protocol-derived portions are attributed in [`NOTICE.txt`](NOTICE.txt).
+The helper project is in [`telemetry-helper`](telemetry-helper). Third-party notices and licenses are retained under [`LICENSES`](LICENSES) and in [`NOTICE.txt`](NOTICE.txt).
 
 ## Scope
 
-This is an independent compatibility project and is not affiliated with XYZ. It has intentionally been kept specific to the tested `33C3:0E02` controller; support for similarly named displays should not be assumed without confirming their hardware IDs and protocol.
-
+This is an independent compatibility project and is not affiliated with XYZ. Support is intentionally limited to the tested `33C3:0E02` controller unless another device's hardware IDs and protocol are independently confirmed.
