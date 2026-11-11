@@ -1,0 +1,16 @@
+# Local build products
+build/
+out/
+.deps/
+
+# Portable runtime state
+settings.ini
+
+# Editors and operating systems
+.vs/
+.vscode/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+

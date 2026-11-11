@@ -1,0 +1,12 @@
+Neutron Screen Magic 0.4 Portable
+
+The ArtInChip authentication and JPEG frame protocol implemented here was
+derived from the MIT-licensed artinchip-linux project by hevnsnt:
+https://github.com/hevnsnt/artinchip-linux
+
+This package also uses:
+- libusb (LGPL-2.1-or-later)
+- LibTomMath (Unlicense/public domain)
+- stb_image, stb_image_resize, and stb_image_write (MIT/public domain)
+
+Corresponding license texts and complete Neutron Screen source are included.
