@@ -10,7 +10,7 @@ Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X P
 
 ## Download and quick start
 
-1. Download [`NeutronScreenMagic-0.8-Portable.zip`](dist/NeutronScreenMagic-0.8-Portable.zip).
+1. Download the current [`NeutronScreenMagic-0.8-Portable.zip`](https://chatgpt.com/library?file_id=libfile_2189737b891881918acdce9d04f97db6&account_id=personal) build.
 2. Extract the **complete** ZIP to a writable folder.
 3. Fully exit XYZ Nexus, including its notification-area process.
 4. Run `NeutronScreenMagic.exe`.
