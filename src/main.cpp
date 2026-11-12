@@ -47,6 +47,13 @@ constexpr UINT ID_TRAY = 1;
 constexpr UINT ID_TIMER_RECONNECT = 1;
 constexpr UINT ID_WALLPAPER_MODE = 107;
 constexpr UINT ID_TELEMETRY_MODE = 108;
+constexpr UINT ID_CARD_CPU = 330;
+constexpr UINT ID_CARD_GPU = 331;
+constexpr UINT ID_CARD_MEMORY = 332;
+constexpr UINT ID_CARD_POWER = 333;
+constexpr UINT ID_CARD_NETWORK = 334;
+constexpr UINT ID_CARD_COOLING = 335;
+constexpr uint32_t CARD_CPU=1u<<0,CARD_GPU=1u<<1,CARD_MEMORY=1u<<2,CARD_POWER=1u<<3,CARD_NETWORK=1u<<4,CARD_COOLING=1u<<5,CARD_ALL=0x3Fu;
 
 const char* RSA_N_HEX =
 "c9b76dbc1d6e340e1720287ec498b528958ed0661a97894d896ebdcd23082451"
@@ -62,7 +69,7 @@ const char* RSA_N_HEX =
 struct Header { uint32_t magic, length; uint16_t frame, format; uint32_t reserved, magic2; };
 #pragma pack(pop)
 
-HWND g_main{}, g_status{}, g_path{}, g_browse{}, g_apply{}, g_wallpaperMode{}, g_telemetryMode{},g_screenshot{};
+HWND g_main{}, g_status{}, g_path{}, g_browse{}, g_apply{}, g_wallpaperMode{}, g_telemetryMode{},g_screenshot{},g_cardToggles[6]{};
 std::wstring g_imagePath;
 std::wstring g_statusText=L"Ready to send a wallpaper to your Neutron display.";
 std::wstring g_settingsPath;
@@ -72,6 +79,8 @@ std::atomic<bool> g_stopTelemetry{false};
 std::atomic<bool> g_telemetryRunning{false};
 std::atomic<bool> g_telemetryPaused{false};
 std::atomic<int> g_detectedFanCount{0},g_activeFanCount{0};
+std::atomic<uint32_t> g_visibleCards{CARD_ALL};
+std::atomic<uint64_t> g_dashboardRevision{0};
 HANDLE g_helperProcess{};
 libusb_context* g_usb{};
 libusb_device_handle* g_dev{};
@@ -115,6 +124,12 @@ void drawTextAt(HDC dc,const wchar_t* text,RECT r,HFONT font,COLORREF color,UINT
 void drawButton(const DRAWITEMSTRUCT* d){
   HDC dc=d->hDC;RECT r=d->rcItem;int id=(int)d->CtlID;bool down=(d->itemState&ODS_SELECTED)!=0;
   wchar_t text[256]{};GetWindowTextW(d->hwndItem,text,256);
+  if(id>=ID_CARD_CPU&&id<=ID_CARD_COOLING){
+    bool on=GetWindowLongPtrW(d->hwndItem,GWLP_USERDATA)!=0;
+    fillRound(dc,r,12,on?RGB(232,238,255):C_CARD,on?C_ACCENT:C_BORDER);RECT tr{r.left+12,r.top,r.right-50,r.bottom};drawTextAt(dc,text,tr,g_fontSmall,on?C_ACCENT:C_MUTED);
+    RECT sw{r.right-42,r.top+(r.bottom-r.top-20)/2,r.right-10,r.top+(r.bottom-r.top-20)/2+20};fillRound(dc,sw,20,on?C_ACCENT:RGB(190,198,211));
+    int cx=on?sw.right-10:sw.left+10;HBRUSH dot=CreateSolidBrush(RGB(255,255,255));auto old=SelectObject(dc,dot);Ellipse(dc,cx-7,sw.top+3,cx+7,sw.bottom-3);SelectObject(dc,old);DeleteObject(dot);return;
+  }
   if(id>=301&&id<=308&&id!=303){
     bool on=GetWindowLongPtrW(d->hwndItem,GWLP_USERDATA)!=0;
     fillRound(dc,r,12,C_CARD,C_BORDER);RECT tr{r.left+16,r.top,r.right-72,r.bottom};drawTextAt(dc,text,tr,g_font,C_TEXT);
@@ -158,6 +173,7 @@ void loadSettings() {
   g_autoReconnect=readBool(L"AutoReconnect",true);
   g_exitAfterApply=readBool(L"ExitAfterApply",false);
   g_showZeroRpm=GetPrivateProfileIntW(L"Telemetry",L"ShowZeroRpm",0,g_settingsPath.c_str())!=0;
+  g_visibleCards=(uint32_t)std::clamp((int)GetPrivateProfileIntW(L"Telemetry",L"VisibleCards",(int)CARD_ALL,g_settingsPath.c_str()),0,(int)CARD_ALL);
   GetPrivateProfileStringW(L"Screenshots",L"Folder",L"",p,32768,g_settingsPath.c_str());g_screenshotFolder=p;
 }
 
@@ -176,6 +192,7 @@ void saveSettings() {
   writeBool(L"CloseToTray",g_closeToTray); writeBool(L"RestoreLastState",g_restoreLastState); writeBool(L"AutoReconnect",g_autoReconnect);
   writeBool(L"ExitAfterApply",g_exitAfterApply);
   WritePrivateProfileStringW(L"Telemetry",L"ShowZeroRpm",g_showZeroRpm?L"1":L"0",g_settingsPath.c_str());
+  auto cards=std::to_wstring(g_visibleCards.load());WritePrivateProfileStringW(L"Telemetry",L"VisibleCards",cards.c_str(),g_settingsPath.c_str());
   WritePrivateProfileStringW(L"Screenshots",L"Folder",g_screenshotFolder.c_str(),g_settingsPath.c_str());
 }
 
@@ -363,11 +380,11 @@ std::vector<uint8_t> composeTelemetryJpeg(const std::map<std::wstring,double>& v
   BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=g_width;bi.bmiHeader.biHeight=-g_height;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
   void* pixels{};HDC dc=CreateCompatibleDC(nullptr);HBITMAP bitmap=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&pixels,nullptr,0);if(!dc||!bitmap||!pixels){if(bitmap)DeleteObject(bitmap);if(dc)DeleteDC(dc);return{};}
   auto oldBitmap=SelectObject(dc,bitmap);RECT full{0,0,g_width,g_height};HBRUSH black=CreateSolidBrush(RGB(0,0,0));FillRect(dc,&full,black);DeleteObject(black);
-  HFONT brand=makeFont(34,FW_SEMIBOLD),clockFont=makeFont(62,FW_SEMIBOLD),labelFont=makeFont(23,FW_SEMIBOLD),valueFont=makeFont(42,FW_SEMIBOLD),smallFont=makeFont(20,FW_NORMAL);
+  HFONT brand=makeFont(36,FW_SEMIBOLD),clockFont=makeFont(72,FW_SEMIBOLD),dateFont=makeFont(23,FW_NORMAL),labelFont=makeFont(23,FW_SEMIBOLD),valueFont=makeFont(42,FW_SEMIBOLD),smallFont=makeFont(20,FW_NORMAL);
   const COLORREF white=RGB(245,247,252),muted=RGB(145,154,172),blue=RGB(72,132,255),pink=RGB(255,64,137),orange=RGB(255,171,64),card=RGB(17,20,27),line=RGB(43,49,61);
-  RECT brandRect{24,28,g_width-24,78};dashboardText(dc,L"NEUTRON TELEMETRY",brandRect,brand,white);
+  RECT brandRect{24,24,g_width-24,78};dashboardText(dc,L"NEUTRON TELEMETRY",brandRect,brand,white,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
   SYSTEMTIME now{};GetLocalTime(&now);wchar_t time[32]{},date[64]{};GetTimeFormatW(LOCALE_USER_DEFAULT,TIME_NOSECONDS,&now,nullptr,time,32);GetDateFormatW(LOCALE_USER_DEFAULT,DATE_LONGDATE,&now,nullptr,date,64);
-  RECT timeRect{24,92,g_width-24,180};dashboardText(dc,time,timeRect,clockFont,white);RECT dateRect{26,170,g_width-24,215};dashboardText(dc,date,dateRect,smallFont,muted);
+  RECT timeRect{24,82,g_width-24,176};dashboardText(dc,time,timeRect,clockFont,white,DT_CENTER|DT_VCENTER|DT_SINGLELINE);RECT dateRect{24,172,g_width-24,222};dashboardText(dc,date,dateRect,dateFont,white,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
   auto cardBlock=[&](int y,const wchar_t* title,COLORREF accent,const std::wstring& a,const wchar_t* al,const std::wstring& b,const wchar_t* bl,const std::wstring& c=L"",const wchar_t* cl=L""){
     RECT box{20,y,g_width-20,y+240};fillRound(dc,box,22,card,line);RECT bar{20,y,28,y+240};HBRUSH brush=CreateSolidBrush(accent);FillRect(dc,&bar,brush);DeleteObject(brush);
     RECT titleRect{48,y+18,g_width-42,y+54};dashboardText(dc,title,titleRect,labelFont,accent);
@@ -375,25 +392,26 @@ std::vector<uint8_t> composeTelemetryJpeg(const std::map<std::wstring,double>& v
     RECT bVal{232,y+62,g_width-42,y+126};dashboardText(dc,b,bVal,valueFont,white,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);RECT bLab{232,y+120,g_width-42,y+154};dashboardText(dc,bl,bLab,smallFont,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
     if(!c.empty()){RECT divider{48,y+171,g_width-42,y+172};HBRUSH lb=CreateSolidBrush(line);FillRect(dc,&divider,lb);DeleteObject(lb);RECT cLab{50,y+181,220,y+220};dashboardText(dc,cl,cLab,smallFont,muted);RECT cVal{220,y+178,g_width-42,y+222};dashboardText(dc,c,cVal,labelFont,white,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}
   };
-  cardBlock(250,L"CPU",blue,metric(values,L"CpuTemperature",L" °C"),L"TEMPERATURE",metric(values,L"CpuLoad",L"%"),L"LOAD",metric(values,L"CpuFan",L" RPM"),L"FAN");
-  cardBlock(510,L"GPU",pink,metric(values,L"GpuTemperature",L" °C"),L"TEMPERATURE",metric(values,L"GpuLoad",L"%"),L"LOAD",metric(values,L"GpuFan",L" RPM"),L"FAN");
-  cardBlock(770,L"MEMORY",orange,metric(values,L"MemoryLoad",L"%"),L"USED",metric(values,L"MemoryUsed",L" GB",1),L"ALLOCATED",metric(values,L"StorageLoad",L"%"),L"DISK ACTIVITY");
   auto compactBlock=[&](int y,const wchar_t* title,COLORREF accent,const std::wstring& a,const wchar_t* al,const std::wstring& b,const wchar_t* bl){
     RECT box{20,y,g_width-20,y+190};fillRound(dc,box,22,card,line);RECT bar{20,y,28,y+190};HBRUSH brush=CreateSolidBrush(accent);FillRect(dc,&bar,brush);DeleteObject(brush);
     RECT titleRect{48,y+18,g_width-42,y+54};dashboardText(dc,title,titleRect,labelFont,accent);
     RECT aVal{48,y+62,220,y+126};dashboardText(dc,a,aVal,valueFont,white);RECT aLab{50,y+120,220,y+158};dashboardText(dc,al,aLab,smallFont,muted);
     RECT bVal{225,y+62,g_width-42,y+126};dashboardText(dc,b,bVal,valueFont,white,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);RECT bLab{225,y+120,g_width-42,y+158};dashboardText(dc,bl,bLab,smallFont,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
   };
-  compactBlock(1030,L"POWER",blue,metric(values,L"CpuPower",L" W",1),L"CPU PACKAGE",metric(values,L"GpuPower",L" W",1),L"GPU PACKAGE");
-  compactBlock(1240,L"NETWORK",pink,rateMetric(values,L"NetworkDownload"),L"DOWNLOAD",rateMetric(values,L"NetworkUpload"),L"UPLOAD");
-  RECT cooling{20,1450,g_width-20,1900};fillRound(dc,cooling,22,card,line);RECT coolingBar{20,1450,28,1900};HBRUSH coolingBrush=CreateSolidBrush(orange);FillRect(dc,&coolingBar,coolingBrush);DeleteObject(coolingBrush);
-  RECT coolingTitle{48,1466,300,1510};dashboardText(dc,L"COOLING",coolingTitle,labelFont,orange);constexpr size_t fanRows=3;size_t pages=std::max<size_t>(1,(fans.size()+fanRows-1)/fanRows);size_t page=pages>1?(GetTickCount64()/1000/g_fanPageSeconds)%pages:0;
-  if(pages>1){std::wstring pageText=std::to_wstring(page+1)+L" / "+std::to_wstring(pages);RECT pageRect{300,1466,g_width-42,1510};dashboardText(dc,pageText,pageRect,smallFont,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}
-  if(fans.empty()){RECT empty{48,1580,g_width-42,1700};dashboardText(dc,g_showZeroRpm?L"No additional cooling fans detected":L"No active additional fans",empty,labelFont,muted,DT_CENTER|DT_VCENTER|DT_WORDBREAK);}
-  else for(size_t row=0;row<fanRows;row++){size_t index=page*fanRows+row;if(index>=fans.size())break;int top=1530+(int)row*112;if(row){RECT divider{48,top-7,g_width-42,top-6};HBRUSH lb=CreateSolidBrush(line);FillRect(dc,&divider,lb);DeleteObject(lb);}wchar_t rpm[48]{};swprintf_s(rpm,L"%.0f RPM",fans[index].rpm);RECT nameRect{48,top,310,top+94};dashboardText(dc,fans[index].name,nameRect,smallFont,white,DT_LEFT|DT_VCENTER|DT_WORDBREAK|DT_END_ELLIPSIS);RECT valueRect{310,top,g_width-42,top+94};dashboardText(dc,rpm,valueRect,labelFont,white,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}
+  uint32_t visible=g_visibleCards.load();int y=250;auto advance=[&](int height){y+=height+20;};
+  if(visible&CARD_CPU){cardBlock(y,L"CPU",blue,metric(values,L"CpuTemperature",L" °C"),L"TEMPERATURE",metric(values,L"CpuLoad",L"%"),L"LOAD",metric(values,L"CpuFan",L" RPM"),L"FAN");advance(240);}
+  if(visible&CARD_GPU){cardBlock(y,L"GPU",pink,metric(values,L"GpuTemperature",L" °C"),L"TEMPERATURE",metric(values,L"GpuLoad",L"%"),L"LOAD",metric(values,L"GpuFan",L" RPM"),L"FAN");advance(240);}
+  if(visible&CARD_MEMORY){cardBlock(y,L"MEMORY",orange,metric(values,L"MemoryLoad",L"%"),L"USED",metric(values,L"MemoryUsed",L" GB",1),L"ALLOCATED",metric(values,L"StorageLoad",L"%"),L"DISK ACTIVITY");advance(240);}
+  if(visible&CARD_POWER){compactBlock(y,L"POWER",blue,metric(values,L"CpuPower",L" W",1),L"CPU PACKAGE",metric(values,L"GpuPower",L" W",1),L"GPU PACKAGE");advance(190);}
+  if(visible&CARD_NETWORK){compactBlock(y,L"NETWORK",pink,rateMetric(values,L"NetworkDownload"),L"DOWNLOAD",rateMetric(values,L"NetworkUpload"),L"UPLOAD");advance(190);}
+  if(visible&CARD_COOLING){int bottom=1900;RECT cooling{20,y,g_width-20,bottom};fillRound(dc,cooling,22,card,line);RECT coolingBar{20,y,28,bottom};HBRUSH coolingBrush=CreateSolidBrush(orange);FillRect(dc,&coolingBar,coolingBrush);DeleteObject(coolingBrush);
+    RECT coolingTitle{48,y+16,300,y+60};dashboardText(dc,L"COOLING",coolingTitle,labelFont,orange);constexpr size_t fanRows=3;size_t pages=std::max<size_t>(1,(fans.size()+fanRows-1)/fanRows);size_t page=pages>1?(GetTickCount64()/1000/g_fanPageSeconds)%pages:0;
+    if(pages>1){std::wstring pageText=std::to_wstring(page+1)+L" / "+std::to_wstring(pages);RECT pageRect{300,y+16,g_width-42,y+60};dashboardText(dc,pageText,pageRect,smallFont,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}
+    if(fans.empty()){RECT empty{48,y+100,g_width-42,std::min(bottom-30,y+240)};dashboardText(dc,g_showZeroRpm?L"No additional cooling fans detected":L"No active additional fans",empty,labelFont,muted,DT_CENTER|DT_VCENTER|DT_WORDBREAK);}
+    else for(size_t row=0;row<fanRows;row++){size_t index=page*fanRows+row;if(index>=fans.size())break;int top=y+80+(int)row*112;if(row){RECT divider{48,top-7,g_width-42,top-6};HBRUSH lb=CreateSolidBrush(line);FillRect(dc,&divider,lb);DeleteObject(lb);}wchar_t rpm[48]{};swprintf_s(rpm,L"%.0f RPM",fans[index].rpm);RECT nameRect{48,top,310,top+94};dashboardText(dc,fans[index].name,nameRect,smallFont,white,DT_LEFT|DT_VCENTER|DT_WORDBREAK|DT_END_ELLIPSIS);RECT valueRect{310,top,g_width-42,top+94};dashboardText(dc,rpm,valueRect,labelFont,white,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}}
   std::vector<uint8_t> rgb(size_t(g_width)*g_height*3);auto* bgra=(uint8_t*)pixels;for(size_t i=0;i<size_t(g_width)*g_height;i++){rgb[i*3]=bgra[i*4+2];rgb[i*3+1]=bgra[i*4+1];rgb[i*3+2]=bgra[i*4];}
   std::vector<uint8_t> jpg;auto cb=[](void* c,void* d,int n){auto* v=(std::vector<uint8_t>*)c;auto* b=(uint8_t*)d;v->insert(v->end(),b,b+n);};stbi_write_jpg_to_func(cb,&jpg,g_width,g_height,3,rgb.data(),90);
-  DeleteObject(brand);DeleteObject(clockFont);DeleteObject(labelFont);DeleteObject(valueFont);DeleteObject(smallFont);SelectObject(dc,oldBitmap);DeleteObject(bitmap);DeleteDC(dc);return jpg;
+  DeleteObject(brand);DeleteObject(clockFont);DeleteObject(dateFont);DeleteObject(labelFont);DeleteObject(valueFont);DeleteObject(smallFont);SelectObject(dc,oldBitmap);DeleteObject(bitmap);DeleteDC(dc);return jpg;
 }
 
 std::wstring telemetryFilePath(){wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,temp);return (std::filesystem::path(temp)/(L"NeutronScreenMagic-"+std::to_wstring(GetCurrentProcessId())+L".ini")).wstring();}
@@ -425,9 +443,10 @@ void telemetryWorker(){
   if(g_stopTelemetry){stopTelemetryHelper();g_telemetryRunning=false;g_busy=false;PostMessageW(g_main,WM_TELEMETRY_STOPPED,0,0);return;}
   postStatus(L"Opening display for live telemetry…");if(!connectDisplay(error)){postStatus(error);stopTelemetryHelper();g_telemetryRunning=false;g_busy=false;PostMessageW(g_main,WM_TELEMETRY_STOPPED,0,0);return;}g_lastActiveState=2;saveSettings();
   while(!g_stopTelemetry){if(g_telemetryPaused){postStatus(L"Telemetry paused. The final dashboard frame remains on screen.");while(g_telemetryPaused&&!g_stopTelemetry)std::this_thread::sleep_for(std::chrono::milliseconds(100));if(g_stopTelemetry)break;}
+    auto revision=g_dashboardRevision.load();
     auto values=readTelemetry(output);auto fans=readTelemetryFans(output);auto jpg=composeTelemetryJpeg(values,fans);if(!jpg.empty())rememberFrame(jpg);if(jpg.empty()||!transmitJpeg(jpg)){postStatus(L"Telemetry frame transfer failed. Reconnecting…");closeDisplay();if(g_stopTelemetry||!connectDisplay(error)){if(!g_stopTelemetry)postStatus(error);break;}}
     else postStatus(L"Telemetry dashboard is live • updating every "+std::to_wstring(g_refreshSeconds)+L" seconds");
-    for(int i=0;i<g_refreshSeconds*10&&!g_stopTelemetry;i++)std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    for(int i=0;i<g_refreshSeconds*10&&!g_stopTelemetry&&g_dashboardRevision.load()==revision;i++)std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   closeDisplay();stopTelemetryHelper();g_telemetryRunning=false;g_busy=false;postStatus(L"Telemetry stopped. The final dashboard frame remains on screen.");PostMessageW(g_main,WM_TELEMETRY_STOPPED,0,0);
 }
@@ -516,6 +535,7 @@ void toggleTelemetryPause(){if(!g_telemetryRunning)return;g_telemetryPaused=!g_t
 void updateOperatingModeUi(){
   bool wallpaper=g_operationMode==0;ShowWindow(g_path,wallpaper?SW_SHOW:SW_HIDE);ShowWindow(g_browse,wallpaper?SW_SHOW:SW_HIDE);
   for(int i=201;i<=204;i++)ShowWindow(GetDlgItem(g_main,i),wallpaper?SW_SHOW:SW_HIDE);
+  for(auto toggle:g_cardToggles)if(toggle)ShowWindow(toggle,wallpaper?SW_HIDE:SW_SHOW);
   SetWindowTextW(g_apply,wallpaper?L"Apply wallpaper":(g_telemetryRunning?L"Stop telemetry":(pawnIoInstalled()?L"Start telemetry":L"Download PawnIO")));
   InvalidateRect(g_wallpaperMode,nullptr,TRUE);InvalidateRect(g_telemetryMode,nullptr,TRUE);InvalidateRect(g_main,nullptr,TRUE);
 }
@@ -581,6 +601,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       g_browse=CreateWindowW(L"BUTTON",L"Browse",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,476,162,104,40,h,(HMENU)102,nullptr,nullptr);
       CreateWindowW(L"BUTTON",L"Options",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,476,28,104,38,h,(HMENU)106,nullptr,nullptr);
       const wchar_t* modes[]={L"Fill",L"Fit",L"Center",L"Stretch"};for(int i=0;i<4;i++)CreateWindowW(L"BUTTON",modes[i],WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,32+i*137,256,125,40,h,(HMENU)(INT_PTR)(201+i),nullptr,nullptr);
+      const wchar_t* cards[]={L"CPU",L"GPU",L"Memory",L"Power",L"Network",L"Cooling"};for(int i=0;i<6;i++){int x=32+(i%3)*184,y=148+(i/3)*64;g_cardToggles[i]=CreateWindowW(L"BUTTON",cards[i],WS_CHILD|BS_OWNERDRAW,x,y,172,50,h,(HMENU)(INT_PTR)(ID_CARD_CPU+i),nullptr,nullptr);SetWindowLongPtrW(g_cardToggles[i],GWLP_USERDATA,(g_visibleCards.load()&(1u<<i))!=0);}
       g_apply=CreateWindowW(L"BUTTON",L"Apply to screen",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,32,316,548,48,h,(HMENU)104,nullptr,nullptr);
       g_status=CreateWindowW(L"STATIC",L"",WS_CHILD|WS_VISIBLE|SS_OWNERDRAW,32,384,548,54,h,(HMENU)105,nullptr,nullptr);
       g_screenshot=CreateWindowW(L"BUTTON",L"Save screenshot",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,32,450,164,38,h,(HMENU)109,nullptr,nullptr);
@@ -595,6 +616,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       if (LOWORD(w)==109) saveCurrentDisplayImage();
       if(LOWORD(w)==ID_WALLPAPER_MODE||LOWORD(w)==ID_TELEMETRY_MODE){g_operationMode=LOWORD(w)==ID_TELEMETRY_MODE?1:0;saveSettings();updateOperatingModeUi();}
       if(LOWORD(w)>=201&&LOWORD(w)<=204){g_displayMode=LOWORD(w)-201;saveSettings();for(int i=201;i<=204;i++)InvalidateRect(GetDlgItem(h,i),nullptr,TRUE);}
+      if(LOWORD(w)>=ID_CARD_CPU&&LOWORD(w)<=ID_CARD_COOLING){int index=LOWORD(w)-ID_CARD_CPU;uint32_t bit=1u<<index;uint32_t cards=g_visibleCards.load();cards^=bit;g_visibleCards=cards;SetWindowLongPtrW(g_cardToggles[index],GWLP_USERDATA,(cards&bit)!=0);InvalidateRect(g_cardToggles[index],nullptr,TRUE);saveSettings();g_dashboardRevision++;return 0;}
       return 0;
     case WM_STATUS: {
       std::unique_ptr<std::wstring> s(reinterpret_cast<std::wstring*>(l));g_statusText=*s;InvalidateRect(g_status,nullptr,TRUE);return 0;
@@ -611,7 +633,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       DrawIconEx(dc,32,24,g_icon,44,44,0,nullptr,DI_NORMAL);RECT title{90,22,455,50};drawTextAt(dc,L"Neutron Screen Magic",title,g_fontTitle,C_TEXT);
       RECT sub{90,49,455,72};drawTextAt(dc,L"A little magic for your case display",sub,g_fontSmall,C_MUTED);
       if(g_operationMode==0){RECT card{24,142,588,218};fillRound(dc,card,18,C_CARD,C_BORDER);RECT il{42,157,78,202};drawTextAt(dc,L"✦",il,g_fontTitle,C_ACCENT,DT_CENTER|DT_VCENTER|DT_SINGLELINE);RECT ml{32,224,580,249};drawTextAt(dc,L"DISPLAY MODE",ml,g_fontSmall,C_MUTED);}
-      else {RECT card{24,142,588,278};fillRound(dc,card,18,RGB(15,18,24),RGB(42,48,60));RECT tr{48,158,564,198};drawTextAt(dc,L"BLACK LIVE DASHBOARD",tr,g_fontMedium,RGB(245,247,252));RECT sr{48,198,564,250};drawTextAt(dc,L"CPU • GPU • fans • memory • disk • network",sr,g_fontSmall,RGB(145,154,172));}
+      else {RECT label{32,128,580,146};drawTextAt(dc,L"DASHBOARD CARDS",label,g_fontSmall,C_MUTED);}
       RECT foot{212,450,580,488};drawTextAt(dc,g_operationMode==0?L"Direct USB  •  Portable  •  Static wallpaper":L"LibreHardwareMonitor  •  Live sensors",foot,g_fontSmall,C_MUTED,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
       EndPaint(h,&ps);return 0;
     }
@@ -653,7 +675,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int show) {
   wc.hbrBackground=nullptr; wc.lpszClassName=L"NeutronScreenMagicWindow"; wc.hIcon=g_icon; wc.hIconSm=g_icon;
   RegisterClassExW(&wc);
   bool startup=wcsstr(GetCommandLineW(),L"--startup")!=nullptr;bool restore=startup&&g_restoreLastState&&g_lastActiveState!=0&&(g_lastActiveState==2||!g_imagePath.empty());if(restore)g_operationMode=g_lastActiveState==2?1:0;
-  g_main=CreateWindowExW(0,wc.lpszClassName,L"Neutron Screen Magic 0.9",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
+  g_main=CreateWindowExW(0,wc.lpszClassName,L"Neutron Screen Magic 1.0",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
                          CW_USEDEFAULT,CW_USEDEFAULT,628,530,nullptr,nullptr,inst,nullptr);
   if(startup&&(g_startMinimized||(restore&&g_lastActiveState==1&&g_exitAfterApply))){
     if(!g_exitAfterApply)addTrayIcon();

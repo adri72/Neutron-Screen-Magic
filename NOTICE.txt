@@ -1,4 +1,4 @@
-Neutron Screen Magic 0.9 Portable
+Neutron Screen Magic 1.0 Portable
 
 The ArtInChip authentication and JPEG frame protocol implemented here was
 derived from the MIT-licensed artinchip-linux project by hevnsnt:

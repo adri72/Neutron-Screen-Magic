@@ -1,4 +1,4 @@
-# Neutron Screen Magic 0.9
+# Neutron Screen Magic 1.0
 
 Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X Pro** internal USB display. It communicates directly with the panel, without requiring XYZ Nexus to remain open, and offers two operating modes:
 
@@ -10,7 +10,7 @@ Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X P
 
 ## Download and quick start
 
-1. Download the current [`NeutronScreenMagic-0.9-Portable.zip`](https://chatgpt.com/library?file_id=libfile_b12fe23feb408191b562df7fae12b316&account_id=personal) build.
+1. Download the current [`NeutronScreenMagic-1.0-Portable.zip`](https://chatgpt.com/library?file_id=libfile_38b22884243481918e87510fcd367abd&account_id=personal) build.
 2. Extract the **complete** ZIP to a writable folder.
 3. Fully exit XYZ Nexus, including its notification-area process.
 4. Run `NeutronScreenMagic.exe`.
@@ -18,10 +18,10 @@ Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X P
 
 Keep the executable, helper, and `libusb-1.0.dll` together. Preferences are written to `settings.ini` beside the app.
 
-Windows may show a SmartScreen warning because Neutron Screen Magic is independently built and is not code-signed. The SHA-256 of the packaged 0.9 ZIP is:
+Windows may show a SmartScreen warning because Neutron Screen Magic is independently built and is not code-signed. The SHA-256 of the packaged 1.0 ZIP is:
 
 ```text
-a6b9e2ad91457652ac76c901de6a95083e22306249c919a17c44c6f09f77df6a
+0055c38438e9f6f2e79062d99e42847934e46ece207979869ef6d4f00e4ec4a6
 ```
 
 ## Telemetry and PawnIO
@@ -57,7 +57,7 @@ PawnIO is not bundled with Neutron Screen Magic and is not stored in this reposi
 
 Use PawnIO's official installer or removal instructions. Removing PawnIO disables the low-level CPU temperature, CPU package power, and motherboard fan readings until it is installed again; GPU and operating-system counters may still remain available.
 
-Version 0.9 does **not** install or extract WinRing0 and does not create `NeutronTelemetryHelper.sys`. Earlier experimental telemetry builds used the older driver path and should be replaced.
+Version 1.0 does **not** install or extract WinRing0 and does not create `NeutronTelemetryHelper.sys`. Earlier experimental telemetry builds used the older driver path and should be replaced.
 
 ### What telemetry mode shows
 
@@ -69,6 +69,10 @@ Version 0.9 does **not** install or extract WinRing0 and does not create `Neutro
 - Additional detected cooling fans, three per rotating page
 
 The Cooling section automatically excludes the fan readings already used by the CPU and GPU cards. Each row shows the sensor name and its RPM. Options control whether 0-RPM fans are shown, the 1–30 second dashboard refresh interval, and the fan-page duration. A dash means the required sensor is not exposed or not currently available; it is different from a measured value of zero.
+
+The Telemetry page has persistent switches for CPU, GPU, Memory, Power, Network, and Cooling. All are enabled by default. Turning a switch off removes that card and reflows the remaining dashboard immediately while telemetry is active.
+
+The dashboard title, clock, and full localized date are centered. The clock and date use larger white type for improved readability on the narrow panel.
 
 The helper makes no network connections. It writes a temporary local sensor snapshot beside the application while telemetry is running and removes it when telemetry stops.
 
@@ -151,7 +155,7 @@ The title-bar X and Alt+F4 minimize the app to the notification area. A single c
 - Confirm PawnIO is installed, then restart telemetry.
 - Restart Windows if the PawnIO installer requested it.
 - A particular sensor can only be shown if the motherboard, controller, and LibreHardwareMonitor expose it.
-- Do not add Defender exclusions. Version 0.9 uses the current signed PawnIO path instead of WinRing0.
+- Do not add Defender exclusions. Version 1.0 uses the current signed PawnIO path instead of WinRing0.
 
 **The image remains after the app exits**
 

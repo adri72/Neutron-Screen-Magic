@@ -1,4 +1,4 @@
-NEUTRON SCREEN MAGIC 0.9 — PORTABLE
+NEUTRON SCREEN MAGIC 1.0 — PORTABLE
 ====================================
 
 Neutron Screen Magic controls the XYZ Neutron X Pro internal USB screen without
@@ -32,7 +32,7 @@ without changing the rest of the dashboard. Fans at
 0 RPM can be included or hidden in Telemetry options. A dash means that the
 corresponding sensor is not exposed by the installed hardware.
 The helper makes no network connections and writes only a temporary sensor file,
-which is removed when telemetry stops. Version 0.9 does not use or extract
+which is removed when telemetry stops. Version 1.0 does not use or extract
 the obsolete WinRing0 driver detected by Microsoft Defender.
 
 PAWNIO DRIVER
@@ -63,6 +63,11 @@ Stretch  Force the image to the panel's complete dimensions.
 OPTIONS
 -------
 Options are organized into General, Wallpaper, and Telemetry tabs.
+
+Dashboard cards
+    The Telemetry page provides switches for CPU, GPU, Memory, Power, Network,
+    and Cooling. All cards are shown by default. Changes are remembered and,
+    while telemetry is running, the display reflows immediately.
 
 Start with Windows
     Adds or removes a per-user startup entry only when toggled.
