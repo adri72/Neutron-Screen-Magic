@@ -148,7 +148,7 @@ void loadSettings() {
   GetPrivateProfileStringW(L"Wallpaper",L"Image",L"",p,32768,g_settingsPath.c_str()); g_imagePath=p;
   g_displayMode=std::clamp((int)GetPrivateProfileIntW(L"Wallpaper",L"Mode",0,g_settingsPath.c_str()),0,3);
   g_operationMode=std::clamp((int)GetPrivateProfileIntW(L"Options",L"OperatingMode",0,g_settingsPath.c_str()),0,1);
-  g_refreshSeconds=std::clamp((int)GetPrivateProfileIntW(L"Telemetry",L"RefreshSeconds",3,g_settingsPath.c_str()),2,30);
+  g_refreshSeconds=std::clamp((int)GetPrivateProfileIntW(L"Telemetry",L"RefreshSeconds",3,g_settingsPath.c_str()),1,30);
   g_fanPageSeconds=std::clamp((int)GetPrivateProfileIntW(L"Telemetry",L"FanPageSeconds",6,g_settingsPath.c_str()),3,60);
   g_lastActiveState=std::clamp((int)GetPrivateProfileIntW(L"Options",L"LastActiveState",0,g_settingsPath.c_str()),0,2);
   g_startWithWindows=readBool(L"StartWithWindows",false);
@@ -378,13 +378,19 @@ std::vector<uint8_t> composeTelemetryJpeg(const std::map<std::wstring,double>& v
   cardBlock(250,L"CPU",blue,metric(values,L"CpuTemperature",L" °C"),L"TEMPERATURE",metric(values,L"CpuLoad",L"%"),L"LOAD",metric(values,L"CpuFan",L" RPM"),L"FAN");
   cardBlock(510,L"GPU",pink,metric(values,L"GpuTemperature",L" °C"),L"TEMPERATURE",metric(values,L"GpuLoad",L"%"),L"LOAD",metric(values,L"GpuFan",L" RPM"),L"FAN");
   cardBlock(770,L"MEMORY",orange,metric(values,L"MemoryLoad",L"%"),L"USED",metric(values,L"MemoryUsed",L" GB",1),L"ALLOCATED",metric(values,L"StorageLoad",L"%"),L"DISK ACTIVITY");
-  cardBlock(1030,L"POWER",blue,metric(values,L"CpuPower",L" W",1),L"CPU PACKAGE",metric(values,L"GpuPower",L" W",1),L"GPU PACKAGE");
-  cardBlock(1290,L"NETWORK",pink,rateMetric(values,L"NetworkDownload"),L"DOWNLOAD",rateMetric(values,L"NetworkUpload"),L"UPLOAD");
-  RECT cooling{20,1550,g_width-20,1900};fillRound(dc,cooling,22,card,line);RECT coolingBar{20,1550,28,1900};HBRUSH coolingBrush=CreateSolidBrush(orange);FillRect(dc,&coolingBar,coolingBrush);DeleteObject(coolingBrush);
-  RECT coolingTitle{48,1566,300,1610};dashboardText(dc,L"COOLING",coolingTitle,labelFont,orange);constexpr size_t fanRows=2;size_t pages=std::max<size_t>(1,(fans.size()+fanRows-1)/fanRows);size_t page=pages>1?(GetTickCount64()/1000/g_fanPageSeconds)%pages:0;
-  if(pages>1){std::wstring pageText=std::to_wstring(page+1)+L" / "+std::to_wstring(pages);RECT pageRect{300,1566,g_width-42,1610};dashboardText(dc,pageText,pageRect,smallFont,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}
-  if(fans.empty()){RECT empty{48,1650,g_width-42,1740};dashboardText(dc,g_showZeroRpm?L"No additional cooling fans detected":L"No active additional fans",empty,labelFont,muted,DT_CENTER|DT_VCENTER|DT_WORDBREAK);}
-  else for(size_t row=0;row<fanRows;row++){size_t index=page*fanRows+row;if(index>=fans.size())break;int left=row==0?48:238,right=row==0?218:g_width-42;wchar_t rpm[40]{};swprintf_s(rpm,L"%.0f",fans[index].rpm);RECT valueRect{left,1640,right,1720};dashboardText(dc,rpm,valueRect,valueFont,white,row?DT_RIGHT|DT_VCENTER|DT_SINGLELINE:DT_LEFT|DT_VCENTER|DT_SINGLELINE);RECT unitRect{left,1712,right,1750};dashboardText(dc,L"RPM",unitRect,smallFont,muted,row?DT_RIGHT|DT_VCENTER|DT_SINGLELINE:DT_LEFT|DT_VCENTER|DT_SINGLELINE);RECT nameRect{left,1760,right,1845};dashboardText(dc,fans[index].name,nameRect,smallFont,white,(row?DT_RIGHT:DT_LEFT)|DT_TOP|DT_WORDBREAK|DT_END_ELLIPSIS);}
+  auto compactBlock=[&](int y,const wchar_t* title,COLORREF accent,const std::wstring& a,const wchar_t* al,const std::wstring& b,const wchar_t* bl){
+    RECT box{20,y,g_width-20,y+190};fillRound(dc,box,22,card,line);RECT bar{20,y,28,y+190};HBRUSH brush=CreateSolidBrush(accent);FillRect(dc,&bar,brush);DeleteObject(brush);
+    RECT titleRect{48,y+18,g_width-42,y+54};dashboardText(dc,title,titleRect,labelFont,accent);
+    RECT aVal{48,y+62,220,y+126};dashboardText(dc,a,aVal,valueFont,white);RECT aLab{50,y+120,220,y+158};dashboardText(dc,al,aLab,smallFont,muted);
+    RECT bVal{225,y+62,g_width-42,y+126};dashboardText(dc,b,bVal,valueFont,white,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);RECT bLab{225,y+120,g_width-42,y+158};dashboardText(dc,bl,bLab,smallFont,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+  };
+  compactBlock(1030,L"POWER",blue,metric(values,L"CpuPower",L" W",1),L"CPU PACKAGE",metric(values,L"GpuPower",L" W",1),L"GPU PACKAGE");
+  compactBlock(1240,L"NETWORK",pink,rateMetric(values,L"NetworkDownload"),L"DOWNLOAD",rateMetric(values,L"NetworkUpload"),L"UPLOAD");
+  RECT cooling{20,1450,g_width-20,1900};fillRound(dc,cooling,22,card,line);RECT coolingBar{20,1450,28,1900};HBRUSH coolingBrush=CreateSolidBrush(orange);FillRect(dc,&coolingBar,coolingBrush);DeleteObject(coolingBrush);
+  RECT coolingTitle{48,1466,300,1510};dashboardText(dc,L"COOLING",coolingTitle,labelFont,orange);constexpr size_t fanRows=3;size_t pages=std::max<size_t>(1,(fans.size()+fanRows-1)/fanRows);size_t page=pages>1?(GetTickCount64()/1000/g_fanPageSeconds)%pages:0;
+  if(pages>1){std::wstring pageText=std::to_wstring(page+1)+L" / "+std::to_wstring(pages);RECT pageRect{300,1466,g_width-42,1510};dashboardText(dc,pageText,pageRect,smallFont,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}
+  if(fans.empty()){RECT empty{48,1580,g_width-42,1700};dashboardText(dc,g_showZeroRpm?L"No additional cooling fans detected":L"No active additional fans",empty,labelFont,muted,DT_CENTER|DT_VCENTER|DT_WORDBREAK);}
+  else for(size_t row=0;row<fanRows;row++){size_t index=page*fanRows+row;if(index>=fans.size())break;int top=1530+(int)row*112;if(row){RECT divider{48,top-7,g_width-42,top-6};HBRUSH lb=CreateSolidBrush(line);FillRect(dc,&divider,lb);DeleteObject(lb);}wchar_t rpm[48]{};swprintf_s(rpm,L"%.0f RPM",fans[index].rpm);RECT nameRect{48,top,310,top+94};dashboardText(dc,fans[index].name,nameRect,smallFont,white,DT_LEFT|DT_VCENTER|DT_WORDBREAK|DT_END_ELLIPSIS);RECT valueRect{310,top,g_width-42,top+94};dashboardText(dc,rpm,valueRect,labelFont,white,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);}
   std::vector<uint8_t> rgb(size_t(g_width)*g_height*3);auto* bgra=(uint8_t*)pixels;for(size_t i=0;i<size_t(g_width)*g_height;i++){rgb[i*3]=bgra[i*4+2];rgb[i*3+1]=bgra[i*4+1];rgb[i*3+2]=bgra[i*4];}
   std::vector<uint8_t> jpg;auto cb=[](void* c,void* d,int n){auto* v=(std::vector<uint8_t>*)c;auto* b=(uint8_t*)d;v->insert(v->end(),b,b+n);};stbi_write_jpg_to_func(cb,&jpg,g_width,g_height,3,rgb.data(),90);
   DeleteObject(brand);DeleteObject(clockFont);DeleteObject(labelFont);DeleteObject(valueFont);DeleteObject(smallFont);SelectObject(dc,oldBitmap);DeleteObject(bitmap);DeleteDC(dc);return jpg;
@@ -394,17 +400,7 @@ std::wstring telemetryFilePath(){wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,
 
 bool pawnIoInstalled(){const wchar_t* path=L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PawnIO";HKEY key{};if(RegOpenKeyExW(HKEY_LOCAL_MACHINE,path,0,KEY_READ|KEY_WOW64_64KEY,&key)==ERROR_SUCCESS){RegCloseKey(key);return true;}if(RegOpenKeyExW(HKEY_LOCAL_MACHINE,path,0,KEY_READ|KEY_WOW64_32KEY,&key)==ERROR_SUCCESS){RegCloseKey(key);return true;}return false;}
 
-bool ensurePawnIo(){
-  if(pawnIoInstalled())return true;
-  if(MessageBoxW(g_main,L"Full telemetry requires the modern PawnIO hardware-access driver.\n\nPawnIO is digitally signed and replaces the WinRing0 driver blocked by Microsoft Defender. It is installed once as a Windows driver and can be removed later using the included PawnIO setup utility.\n\nInstall PawnIO now?",L"Install telemetry driver",MB_YESNO|MB_ICONINFORMATION)!=IDYES){postStatus(L"Telemetry was not started because PawnIO is not installed.");return false;}
-  auto installer=(std::filesystem::path(directoryOfExe())/L"PawnIO_setup.exe").wstring();if(!std::filesystem::exists(installer)){MessageBoxW(g_main,L"PawnIO_setup.exe is missing from the portable folder.",L"Telemetry driver",MB_OK|MB_ICONERROR);return false;}
-  SHELLEXECUTEINFOW shell{sizeof(shell)};shell.fMask=SEE_MASK_NOCLOSEPROCESS|SEE_MASK_NOASYNC;shell.hwnd=g_main;shell.lpVerb=L"runas";shell.lpFile=installer.c_str();shell.lpParameters=L"-install";shell.nShow=SW_SHOWNORMAL;
-  std::wstring directory=directoryOfExe();shell.lpDirectory=directory.c_str();if(!ShellExecuteExW(&shell)||!shell.hProcess){if(GetLastError()!=ERROR_CANCELLED)MessageBoxW(g_main,L"PawnIO setup could not be started.",L"Telemetry driver",MB_OK|MB_ICONERROR);return false;}
-  WaitForSingleObject(shell.hProcess,INFINITE);DWORD exitCode=1;GetExitCodeProcess(shell.hProcess,&exitCode);CloseHandle(shell.hProcess);
-  if(exitCode==3010){MessageBoxW(g_main,L"PawnIO was installed and Windows must be restarted before telemetry can use it.",L"Restart required",MB_OK|MB_ICONINFORMATION);return false;}
-  if(exitCode!=0||!pawnIoInstalled()){MessageBoxW(g_main,L"PawnIO was not installed. Telemetry can still be used after the signed driver is installed manually with PawnIO_setup.exe.",L"Telemetry driver",MB_OK|MB_ICONWARNING);return false;}
-  MessageBoxW(g_main,L"PawnIO was installed successfully. Telemetry can now access CPU temperature, package power and motherboard fan sensors.",L"Telemetry driver installed",MB_OK|MB_ICONINFORMATION);return true;
-}
+void openPawnIoDownload(){ShellExecuteW(g_main,L"open",L"https://pawnio.eu/",nullptr,nullptr,SW_SHOWNORMAL);postStatus(L"PawnIO download page opened. Install it, then return here to start telemetry.");}
 
 bool startTelemetryHelper(const std::wstring& output,std::wstring& error){
   auto helper=(std::filesystem::path(directoryOfExe())/L"NeutronTelemetryHelper.exe").wstring();if(!std::filesystem::exists(helper)){error=L"NeutronTelemetryHelper.exe is missing beside the main application.";return false;}
@@ -496,8 +492,10 @@ void stopActiveWorker(){
   g_stopTelemetry=false;g_busy=false;
 }
 
+void updateOperatingModeUi();
+
 void beginApply() {
-  if(g_telemetryRunning)stopActiveWorker();
+  if(g_telemetryRunning||g_busy)stopActiveWorker();
   if(g_busy.exchange(true)) return;
   if(g_imagePath.empty()){g_busy=false;chooseImage();return;}
   saveSettings();
@@ -506,19 +504,19 @@ void beginApply() {
 }
 
 void beginTelemetry(){
-  if(g_telemetryRunning&&g_telemetryPaused){g_telemetryPaused=false;SetWindowTextW(g_apply,L"Stop telemetry");return;}
-  if(g_telemetryRunning||g_busy){stopActiveWorker();SetWindowTextW(g_apply,L"Start telemetry");return;}
-  if(!ensurePawnIo())return;
+  if(g_telemetryRunning&&g_telemetryPaused){g_telemetryPaused=false;updateOperatingModeUi();return;}
+  if(g_telemetryRunning||g_busy){stopActiveWorker();updateOperatingModeUi();return;}
+  if(!pawnIoInstalled()){openPawnIoDownload();return;}
   stopActiveWorker();if(g_busy.exchange(true))return;g_shouldMaintain=false;g_stopTelemetry=false;SetWindowTextW(g_apply,L"Stop telemetry");
   g_worker=std::thread(telemetryWorker);
 }
 
-void toggleTelemetryPause(){if(!g_telemetryRunning)return;g_telemetryPaused=!g_telemetryPaused;SetWindowTextW(g_apply,g_telemetryPaused?L"Resume telemetry":L"Stop telemetry");}
+void toggleTelemetryPause(){if(!g_telemetryRunning)return;g_telemetryPaused=!g_telemetryPaused;updateOperatingModeUi();}
 
 void updateOperatingModeUi(){
   bool wallpaper=g_operationMode==0;ShowWindow(g_path,wallpaper?SW_SHOW:SW_HIDE);ShowWindow(g_browse,wallpaper?SW_SHOW:SW_HIDE);
   for(int i=201;i<=204;i++)ShowWindow(GetDlgItem(g_main,i),wallpaper?SW_SHOW:SW_HIDE);
-  SetWindowTextW(g_apply,wallpaper?L"Apply to screen":(g_telemetryRunning?L"Stop telemetry":L"Start telemetry"));
+  SetWindowTextW(g_apply,wallpaper?L"Apply wallpaper":(g_telemetryRunning?L"Stop telemetry":(pawnIoInstalled()?L"Start telemetry":L"Download PawnIO")));
   InvalidateRect(g_wallpaperMode,nullptr,TRUE);InvalidateRect(g_telemetryMode,nullptr,TRUE);InvalidateRect(g_main,nullptr,TRUE);
 }
 
@@ -547,7 +545,7 @@ LRESULT CALLBACK optionsProc(HWND h,UINT m,WPARAM w,LPARAM l){
       g_opt.exitApply=CreateWindowW(L"BUTTON",L"Exit after applying a wallpaper",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,24,146,522,48,h,(HMENU)304,nullptr,nullptr);
       std::wstring wallpaper=L"Remembered image: "+(g_imagePath.empty()?std::wstring(L"None"):g_imagePath)+L"\r\nDisplay mode: "+std::wstring(g_displayMode==0?L"Fill":g_displayMode==1?L"Fit":g_displayMode==2?L"Center":L"Stretch");g_opt.wallpaperInfo=optionStatic(h,wallpaper.c_str(),32,216,506,100);
       g_opt.showZero=CreateWindowW(L"BUTTON",L"Show cooling fans reporting 0 RPM",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,24,146,522,48,h,(HMENU)308,nullptr,nullptr);
-      g_opt.refreshLabel=optionStatic(h,L"Dashboard refresh interval (2–30 seconds)",32,218,340,28);g_opt.refreshEdit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",std::to_wstring(g_refreshSeconds).c_str(),WS_CHILD|WS_VISIBLE|ES_NUMBER,420,210,118,36,h,(HMENU)320,nullptr,nullptr);
+      g_opt.refreshLabel=optionStatic(h,L"Dashboard refresh interval (1–30 seconds)",32,218,340,28);g_opt.refreshEdit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",std::to_wstring(g_refreshSeconds).c_str(),WS_CHILD|WS_VISIBLE|ES_NUMBER,420,210,118,36,h,(HMENU)320,nullptr,nullptr);
       g_opt.pageLabel=optionStatic(h,L"Cooling page duration (3–60 seconds)",32,274,340,28);g_opt.pageEdit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",std::to_wstring(g_fanPageSeconds).c_str(),WS_CHILD|WS_VISIBLE|ES_NUMBER,420,266,118,36,h,(HMENU)321,nullptr,nullptr);
       SendMessageW(g_opt.refreshEdit,WM_SETFONT,(WPARAM)g_font,TRUE);SendMessageW(g_opt.pageEdit,WM_SETFONT,(WPARAM)g_font,TRUE);
       g_opt.fanInfo=optionStatic(h,L"",32,330,506,30);updateFanInfo();std::wstring folder=L"Screenshot folder: "+(g_screenshotFolder.empty()?std::wstring(L"Chosen when first saved"):g_screenshotFolder);g_opt.folderInfo=optionStatic(h,folder.c_str(),32,378,506,70);
@@ -558,7 +556,7 @@ LRESULT CALLBACK optionsProc(HWND h,UINT m,WPARAM w,LPARAM l){
     case WM_COMMAND:
       if(LOWORD(w)>=301&&LOWORD(w)<=308&&LOWORD(w)!=303){HWND button=GetDlgItem(h,LOWORD(w));SetWindowLongPtrW(button,GWLP_USERDATA,!GetWindowLongPtrW(button,GWLP_USERDATA));InvalidateRect(button,nullptr,TRUE);return 0;}
       if(LOWORD(w)>=310&&LOWORD(w)<=312){setOptionsTab(LOWORD(w)-310);return 0;}
-      if(LOWORD(w)==IDOK){int refresh{},page{};if(!readInterval(g_opt.refreshEdit,2,30,refresh,L"Dashboard refresh interval",h)||!readInterval(g_opt.pageEdit,3,60,page,L"Cooling page duration",h))return 0;
+      if(LOWORD(w)==IDOK){int refresh{},page{};if(!readInterval(g_opt.refreshEdit,1,30,refresh,L"Dashboard refresh interval",h)||!readInterval(g_opt.pageEdit,3,60,page,L"Cooling page duration",h))return 0;
         g_startWithWindows=GetWindowLongPtrW(g_opt.start,GWLP_USERDATA)!=0;g_startMinimized=GetWindowLongPtrW(g_opt.minimized,GWLP_USERDATA)!=0;g_exitAfterApply=GetWindowLongPtrW(g_opt.exitApply,GWLP_USERDATA)!=0;g_closeToTray=GetWindowLongPtrW(g_opt.closeTray,GWLP_USERDATA)!=0;g_autoReconnect=GetWindowLongPtrW(g_opt.reconnect,GWLP_USERDATA)!=0;g_restoreLastState=GetWindowLongPtrW(g_opt.restore,GWLP_USERDATA)!=0;g_showZeroRpm=GetWindowLongPtrW(g_opt.showZero,GWLP_USERDATA)!=0;g_refreshSeconds=refresh;g_fanPageSeconds=page;saveSettings();updateStartupEntry();DestroyWindow(h);return 0;}
       if(LOWORD(w)==IDCANCEL){DestroyWindow(h);return 0;}break;
     case WM_TIMER:updateFanInfo();return 0;
@@ -575,7 +573,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
   switch (m) {
     case WM_CREATE: {
       g_main=h;
-      HMENU systemMenu=GetSystemMenu(h,FALSE);if(systemMenu)ModifyMenuW(systemMenu,SC_CLOSE,MF_BYCOMMAND|MF_STRING,SC_CLOSE,L"Exit\tAlt+F4");
+      HMENU systemMenu=GetSystemMenu(h,FALSE);if(systemMenu)ModifyMenuW(systemMenu,SC_CLOSE,MF_BYCOMMAND|MF_STRING,SC_CLOSE,L"Minimize to notification area\tAlt+F4");
       g_wallpaperMode=CreateWindowW(L"BUTTON",L"Wallpaper",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,32,88,264,40,h,(HMENU)ID_WALLPAPER_MODE,nullptr,nullptr);
       g_telemetryMode=CreateWindowW(L"BUTTON",L"Telemetry dashboard",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,308,88,272,40,h,(HMENU)ID_TELEMETRY_MODE,nullptr,nullptr);
       g_path=CreateWindowExW(0,L"EDIT",g_imagePath.empty()?L"Choose an image…":g_imagePath.c_str(),WS_CHILD|WS_VISIBLE|ES_READONLY|ES_AUTOHSCROLL,90,166,374,32,h,(HMENU)101,nullptr,nullptr);
@@ -595,7 +593,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       if (LOWORD(w)==104){if(g_operationMode==0)beginApply();else beginTelemetry();}
       if (LOWORD(w)==106) showOptions();
       if (LOWORD(w)==109) saveCurrentDisplayImage();
-      if(LOWORD(w)==ID_WALLPAPER_MODE||LOWORD(w)==ID_TELEMETRY_MODE){int next=LOWORD(w)==ID_TELEMETRY_MODE?1:0;if(next!=g_operationMode&&(g_telemetryRunning||g_busy))stopActiveWorker();g_operationMode=next;saveSettings();updateOperatingModeUi();}
+      if(LOWORD(w)==ID_WALLPAPER_MODE||LOWORD(w)==ID_TELEMETRY_MODE){g_operationMode=LOWORD(w)==ID_TELEMETRY_MODE?1:0;saveSettings();updateOperatingModeUi();}
       if(LOWORD(w)>=201&&LOWORD(w)<=204){g_displayMode=LOWORD(w)-201;saveSettings();for(int i=201;i<=204;i++)InvalidateRect(GetDlgItem(h,i),nullptr,TRUE);}
       return 0;
     case WM_STATUS: {
@@ -621,7 +619,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_ERASEBKGND:return 1;
     case WM_APPLIED:
       if(g_exitAfterApply){g_exitRequested=true;DestroyWindow(h);}return 0;
-    case WM_TELEMETRY_STOPPED:g_telemetryPaused=false;SetWindowTextW(g_apply,L"Start telemetry");return 0;
+    case WM_TELEMETRY_STOPPED:g_telemetryPaused=false;updateOperatingModeUi();return 0;
     case WM_TIMER:
       if(w==ID_TIMER_RECONNECT&&g_autoReconnect&&g_shouldMaintain&&!g_busy){
         bool lost=!g_dev; if(g_dev){int cfg=0;lost=libusb_get_configuration(g_dev,&cfg)==LIBUSB_ERROR_NO_DEVICE;}
@@ -630,13 +628,13 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SIZE:
       if(w==SIZE_MINIMIZED&&g_closeToTray&&!g_exitAfterApply){addTrayIcon();ShowWindow(h,SW_HIDE);}return 0;
     case WM_TRAY:
-      if(l==WM_LBUTTONDBLCLK){showMain();return 0;}
+      if(l==WM_LBUTTONUP||l==WM_LBUTTONDBLCLK){showMain();return 0;}
       if(l==WM_RBUTTONUP){
         POINT p;GetCursorPos(&p);HMENU menu=CreatePopupMenu();AppendMenuW(menu,MF_STRING,401,L"Open Neutron Screen Magic");AppendMenuW(menu,MF_STRING,402,g_operationMode==0?L"Apply wallpaper":(g_telemetryRunning?L"Stop telemetry":L"Start telemetry"));if(g_telemetryRunning)AppendMenuW(menu,MF_STRING,405,g_telemetryPaused?L"Resume telemetry":L"Pause telemetry");AppendMenuW(menu,MF_STRING,406,L"Save current display image…");AppendMenuW(menu,MF_STRING,403,L"Options…");AppendMenuW(menu,MF_SEPARATOR,0,nullptr);AppendMenuW(menu,MF_STRING,404,L"Exit");
         SetForegroundWindow(h);int cmd=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_NONOTIFY,p.x,p.y,0,h,nullptr);DestroyMenu(menu);
         if(cmd==401)showMain();else if(cmd==402){if(g_operationMode==0)beginApply();else beginTelemetry();}else if(cmd==403)showOptions();else if(cmd==405)toggleTelemetryPause();else if(cmd==406)saveCurrentDisplayImage();else if(cmd==404){g_exitRequested=true;DestroyWindow(h);}return 0;
       }break;
-    case WM_CLOSE:g_exitRequested=true;DestroyWindow(h);return 0;
+    case WM_CLOSE:addTrayIcon();ShowWindow(h,SW_HIDE);return 0;
     case WM_DESTROY:
       KillTimer(h,ID_TIMER_RECONNECT);removeTrayIcon();
       g_stopTelemetry=true;if (g_worker.joinable()) g_worker.join();stopTelemetryHelper();
@@ -655,7 +653,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int show) {
   wc.hbrBackground=nullptr; wc.lpszClassName=L"NeutronScreenMagicWindow"; wc.hIcon=g_icon; wc.hIconSm=g_icon;
   RegisterClassExW(&wc);
   bool startup=wcsstr(GetCommandLineW(),L"--startup")!=nullptr;bool restore=startup&&g_restoreLastState&&g_lastActiveState!=0&&(g_lastActiveState==2||!g_imagePath.empty());if(restore)g_operationMode=g_lastActiveState==2?1:0;
-  g_main=CreateWindowExW(0,wc.lpszClassName,L"Neutron Screen Magic 0.8",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
+  g_main=CreateWindowExW(0,wc.lpszClassName,L"Neutron Screen Magic 0.9",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
                          CW_USEDEFAULT,CW_USEDEFAULT,628,530,nullptr,nullptr,inst,nullptr);
   if(startup&&(g_startMinimized||(restore&&g_lastActiveState==1&&g_exitAfterApply))){
     if(!g_exitAfterApply)addTrayIcon();

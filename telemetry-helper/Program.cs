@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Text;
 using LibreHardwareMonitor.Hardware;
 
@@ -45,7 +47,7 @@ while (!stop.IsCancellationRequested && !File.Exists(stopPath))
         try { File.WriteAllText(outputPath + ".error", ex.Message); } catch { }
     }
 
-    try { await Task.Delay(TimeSpan.FromSeconds(2), stop.Token); }
+    try { await Task.Delay(TimeSpan.FromSeconds(1), stop.Token); }
     catch (OperationCanceledException) { }
 }
 
@@ -99,6 +101,7 @@ sealed record SensorSnapshot(
         var storage = new[] { HardwareType.Storage };
         var network = new[] { HardwareType.Network };
         var boards = new[] { HardwareType.Motherboard, HardwareType.SuperIO, HardwareType.Cooler };
+        var os = OsTelemetry.Sample();
 
         var cpuFanSensor = FindSensor(boards, SensorType.Fan, "CPU", "Fan #1");
         var gpuFanSensor = FindSensor(gpu, SensorType.Fan, "GPU Fan", "Fan");
@@ -124,10 +127,13 @@ sealed record SensorSnapshot(
             gpuFanSensor?.Value,
             Find(memory, SensorType.Load, false, "Memory", "Used"),
             Find(memory, SensorType.Data, false, "Memory Used", "Used"),
-            Find(storage, SensorType.Load, false, "Total Activity", "Activity"),
-            Find(network, SensorType.Throughput, false, "Download Speed"),
-            Find(network, SensorType.Throughput, false, "Upload Speed"),
+            PreferActive(Find(storage, SensorType.Load, false, "Total Activity", "Activity"), os.DiskActivity),
+            PreferActive(Find(network, SensorType.Throughput, false, "Download Speed", "Download"), os.DownloadBytesPerSecond),
+            PreferActive(Find(network, SensorType.Throughput, false, "Upload Speed", "Upload"), os.UploadBytesPerSecond),
             fanReadings);
+
+        static float? PreferActive(float? primary, float? fallback) =>
+            primary.HasValue && primary.Value > 0.01f ? primary : fallback ?? primary;
 
         static string FanName(ISensor sensor)
         {
@@ -192,3 +198,83 @@ sealed record SensorSnapshot(
 }
 
 sealed record FanReading(string Name, float Rpm);
+
+sealed record OsTelemetry(float? DiskActivity, float? DownloadBytesPerSecond, float? UploadBytesPerSecond)
+{
+    static readonly object Sync = new();
+    static readonly PdhDiskCounter Disk = new();
+    static long previousReceived;
+    static long previousSent;
+    static long previousTimestamp;
+
+    public static OsTelemetry Sample()
+    {
+        lock (Sync)
+        {
+            long received = 0, sent = 0;
+            foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (adapter.OperationalStatus != OperationalStatus.Up ||
+                    adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                try
+                {
+                    var statistics = adapter.GetIPStatistics();
+                    received += statistics.BytesReceived;
+                    sent += statistics.BytesSent;
+                }
+                catch (NetworkInformationException) { }
+            }
+
+            var now = Environment.TickCount64;
+            float? down = null, up = null;
+            if (previousTimestamp > 0 && now > previousTimestamp)
+            {
+                var seconds = (now - previousTimestamp) / 1000f;
+                down = Math.Max(0, received - previousReceived) / seconds;
+                up = Math.Max(0, sent - previousSent) / seconds;
+            }
+            previousReceived = received;
+            previousSent = sent;
+            previousTimestamp = now;
+            return new OsTelemetry(Disk.Read(), down, up);
+        }
+    }
+}
+
+sealed class PdhDiskCounter
+{
+    const uint PdhFmtDouble = 0x00000200;
+    IntPtr query;
+    IntPtr counter;
+    bool ready;
+
+    public PdhDiskCounter()
+    {
+        if (PdhOpenQueryW(null, UIntPtr.Zero, out query) != 0) return;
+        if (PdhAddEnglishCounterW(query, @"\PhysicalDisk(_Total)\% Disk Time", UIntPtr.Zero, out counter) != 0) return;
+        ready = PdhCollectQueryData(query) == 0;
+    }
+
+    public float? Read()
+    {
+        if (!ready || PdhCollectQueryData(query) != 0) return null;
+        if (PdhGetFormattedCounterValue(counter, PdhFmtDouble, out _, out var value) != 0) return null;
+        return (float)Math.Clamp(value.doubleValue, 0d, 100d);
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    struct PdhFmtCounterValue
+    {
+        [FieldOffset(0)] public uint status;
+        [FieldOffset(8)] public double doubleValue;
+    }
+
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhOpenQueryW(string? source, UIntPtr userData, out IntPtr query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhAddEnglishCounterW(IntPtr query, string path, UIntPtr userData, out IntPtr counter);
+    [DllImport("pdh.dll")]
+    static extern uint PdhCollectQueryData(IntPtr query);
+    [DllImport("pdh.dll")]
+    static extern uint PdhGetFormattedCounterValue(IntPtr counter, uint format, out uint type, out PdhFmtCounterValue value);
+}

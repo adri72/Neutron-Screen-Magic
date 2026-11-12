@@ -1,4 +1,4 @@
-NEUTRON SCREEN MAGIC 0.8 — PORTABLE
+NEUTRON SCREEN MAGIC 0.9 — PORTABLE
 ====================================
 
 Neutron Screen Magic controls the XYZ Neutron X Pro internal USB screen without
@@ -20,40 +20,35 @@ TELEMETRY MODE
 --------------
 Telemetry uses the bundled NeutronTelemetryHelper.exe, LibreHardwareMonitor
 0.9.6, and the digitally signed PawnIO driver to read available CPU, GPU, fan,
-memory, storage, power, and network sensors. The first telemetry launch offers
-to install PawnIO once using the included official setup utility. Windows asks
-for administrator permission for the installation and sensor helper. Wallpaper
-mode does not require PawnIO or administrator permission.
+memory, storage, power, and network sensors. PawnIO is not bundled. If it is not
+installed, the telemetry action becomes Download PawnIO and opens the official
+https://pawnio.eu/ download page. Install it once, then return to the app.
+Wallpaper mode does not require PawnIO or administrator permission.
 
 The dashboard has a black background. CPU and GPU fan speeds appear in their
 respective cards. The Cooling section automatically lists the remaining fan
-sensors in pairs, using the same large typography as the other measurements.
-Additional pairs rotate without changing the rest of the dashboard. Fans at
+sensors three per page as sensor name and current RPM. Additional pages rotate
+without changing the rest of the dashboard. Fans at
 0 RPM can be included or hidden in Telemetry options. A dash means that the
 corresponding sensor is not exposed by the installed hardware.
 The helper makes no network connections and writes only a temporary sensor file,
-which is removed when telemetry stops. Version 0.8 no longer uses or extracts
+which is removed when telemetry stops. Version 0.9 does not use or extract
 the obsolete WinRing0 driver detected by Microsoft Defender.
 
 PAWNIO DRIVER
 -------------
 PawnIO is installed as the Windows service named PawnIO and is shared by software
 that supports this modern hardware-access driver. It remains installed when the
-portable folder is removed. To remove it, run the included PawnIO_setup.exe as
-Administrator and choose its uninstall operation. Removing PawnIO disables the
-low-level CPU temperature, package power, and motherboard fan readings until it
-is installed again.
-
-The included PawnIO_setup.exe is the official signed installer distributed with
-LibreHardwareMonitor 0.9.6. Its SHA-256 is:
-
-  a3a46226c5e2824f4cdd42be0eecbabfc672c86f7889710f5ab1e6ad385b47a0
+portable folder is removed. Download, update, or remove PawnIO using the official
+installer from https://pawnio.eu/. Removing PawnIO disables the low-level CPU
+temperature, package power, and motherboard fan readings until it is installed
+again. Neutron Screen Magic does not redistribute PawnIO.
 
 WINDOW AND EXIT BEHAVIOR
 ------------------------
-The title-bar icon menu now shows Exit instead of Close. Choosing Exit, pressing
-Alt+F4, or selecting Exit from the notification-area menu fully terminates the
-application and telemetry helper.
+The title-bar X and Alt+F4 minimize the app to the notification area. Click the
+notification icon once to restore the window. Choose Exit from that icon's menu
+to fully terminate the application and telemetry helper.
 
 The "Minimize to the notification area" option applies only when minimizing the
 window. It does not prevent Exit from closing the application.
@@ -92,7 +87,8 @@ Show cooling fans reporting 0 RPM
     Includes inactive or unconnected fan headers in the Cooling pages.
 
 Dashboard refresh interval
-    Controls how often telemetry values and the panel frame are refreshed.
+    Controls how often telemetry values and the panel frame are refreshed,
+    from 1 to 30 seconds.
 
 Cooling page duration
     Controls how long each pair of additional fan readings remains visible.
@@ -122,7 +118,6 @@ FILES
 -----
 NeutronScreenMagic.exe      Main native 64-bit Windows application
 NeutronTelemetryHelper.exe  Portable LibreHardwareMonitor sensor helper
-PawnIO_setup.exe             Official signed PawnIO installer/uninstaller
 libusb-1.0.dll              Official libusb Windows runtime
 settings.ini                Created beside the EXE after saving preferences
 LICENSES\                   Third-party notices and license texts

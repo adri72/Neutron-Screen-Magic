@@ -69,11 +69,5 @@ dotnet publish "$REPO_ROOT/telemetry-helper/NeutronTelemetryHelper.csproj" \
   -o "$REPO_ROOT/telemetry-helper/publish"
 cp "$REPO_ROOT/telemetry-helper/publish/NeutronTelemetryHelper.exe" "$OUT/"
 
-if [[ -f "$REPO_ROOT/PawnIO_setup.exe" ]]; then
-  cp "$REPO_ROOT/PawnIO_setup.exe" "$OUT/"
-else
-  echo "PawnIO_setup.exe not found; copy the official PawnIO setup utility into the repository root before packaging." >&2
-fi
-
 echo "Built $OUT/NeutronScreenMagic.exe"
 

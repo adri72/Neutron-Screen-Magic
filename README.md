@@ -1,4 +1,4 @@
-# Neutron Screen Magic 0.8
+# Neutron Screen Magic 0.9
 
 Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X Pro** internal USB display. It communicates directly with the panel, without requiring XYZ Nexus to remain open, and offers two operating modes:
 
@@ -10,18 +10,18 @@ Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X P
 
 ## Download and quick start
 
-1. Download the current [`NeutronScreenMagic-0.8-Portable.zip`](https://chatgpt.com/library?file_id=libfile_2189737b891881918acdce9d04f97db6&account_id=personal) build.
+1. Download the current [`NeutronScreenMagic-0.9-Portable.zip`](https://chatgpt.com/library?file_id=libfile_b12fe23feb408191b562df7fae12b316&account_id=personal) build.
 2. Extract the **complete** ZIP to a writable folder.
 3. Fully exit XYZ Nexus, including its notification-area process.
 4. Run `NeutronScreenMagic.exe`.
 5. Select **Wallpaper** or **Telemetry dashboard**.
 
-Keep the executable, helper, `libusb-1.0.dll`, and `PawnIO_setup.exe` together. Preferences are written to `settings.ini` beside the app.
+Keep the executable, helper, and `libusb-1.0.dll` together. Preferences are written to `settings.ini` beside the app.
 
-Windows may show a SmartScreen warning because Neutron Screen Magic is independently built and is not code-signed. The SHA-256 of the packaged 0.8 ZIP is:
+Windows may show a SmartScreen warning because Neutron Screen Magic is independently built and is not code-signed. The SHA-256 of the packaged 0.9 ZIP is:
 
 ```text
-d774b1ec836bfbb28ad6cc426993beff4031d4497944a27010274376fd0990ef
+a6b9e2ad91457652ac76c901de6a95083e22306249c919a17c44c6f09f77df6a
 ```
 
 ## Telemetry and PawnIO
@@ -43,26 +43,21 @@ Wallpaper mode requires WinUSB but **does not require PawnIO or administrator pe
 
 ### Installing PawnIO
 
-On the first attempt to start telemetry, Neutron Screen Magic checks whether PawnIO is installed and offers to run the included official installer:
+Neutron Screen Magic checks whether PawnIO is installed. If it is missing, the telemetry action is labeled **Download PawnIO** and opens the official [PawnIO download page](https://pawnio.eu/):
 
-1. Accept the installation prompt.
-2. Approve the Windows administrator/UAC prompt.
-3. Restart Windows only if the installer requests it.
-4. Open Neutron Screen Magic and start **Telemetry dashboard** again.
+1. Select **Download PawnIO**.
+2. Download and run the installer from the official website.
+3. Approve the Windows administrator/UAC prompt.
+4. Restart Windows only if the installer requests it.
+5. Return to Neutron Screen Magic and start the telemetry dashboard.
 
-You can also run `PawnIO_setup.exe` manually before starting telemetry. Its SHA-256 is:
-
-```text
-a3a46226c5e2824f4cdd42be0eecbabfc672c86f7889710f5ab1e6ad385b47a0
-```
-
-The bundled setup program is the official signed PawnIO installer distributed with LibreHardwareMonitor 0.9.6. PawnIO is installed once as the Windows service `PawnIO`. It remains installed independently of the portable app, so deleting the Neutron Screen Magic folder does not remove it.
+PawnIO is not bundled with Neutron Screen Magic and is not stored in this repository. It is installed independently as the Windows service `PawnIO`, so deleting the portable app folder does not remove it.
 
 ### Removing PawnIO
 
-Run the included `PawnIO_setup.exe` as Administrator and use its uninstall operation. Removing PawnIO disables the low-level CPU temperature, CPU package power, and motherboard fan readings until it is installed again; GPU and operating-system counters may still remain available.
+Use PawnIO's official installer or removal instructions. Removing PawnIO disables the low-level CPU temperature, CPU package power, and motherboard fan readings until it is installed again; GPU and operating-system counters may still remain available.
 
-Version 0.8 does **not** install or extract WinRing0 and does not create `NeutronTelemetryHelper.sys`. Earlier experimental telemetry builds used the older driver path and should be replaced with 0.8.
+Version 0.9 does **not** install or extract WinRing0 and does not create `NeutronTelemetryHelper.sys`. Earlier experimental telemetry builds used the older driver path and should be replaced.
 
 ### What telemetry mode shows
 
@@ -71,9 +66,9 @@ Version 0.8 does **not** install or extract WinRing0 and does not create `Neutro
 - Memory use and disk activity
 - CPU and GPU package power, when exposed
 - Network download and upload rates
-- Additional detected cooling fans, two per rotating page
+- Additional detected cooling fans, three per rotating page
 
-The Cooling section automatically excludes the fan readings already used by the CPU and GPU cards. Options control whether 0-RPM fans are shown, the dashboard refresh interval, and the fan-page duration. A dash means the required sensor is not exposed or not currently available; it is different from a measured value of zero.
+The Cooling section automatically excludes the fan readings already used by the CPU and GPU cards. Each row shows the sensor name and its RPM. Options control whether 0-RPM fans are shown, the 1–30 second dashboard refresh interval, and the fan-page duration. A dash means the required sensor is not exposed or not currently available; it is different from a measured value of zero.
 
 The helper makes no network connections. It writes a temporary local sensor snapshot beside the application while telemetry is running and removes it when telemetry stops.
 
@@ -141,7 +136,7 @@ The app remembers whether Wallpaper or Telemetry was last active and can restore
 
 **Save screenshot** writes the exact 462 × 1920 dashboard or wallpaper frame currently sent to the panel. PNG and JPEG are supported. **Pause telemetry** leaves the current frame visible while suspending dashboard updates.
 
-Choosing **Exit**, pressing Alt+F4, or selecting Exit from the notification-area menu fully terminates the main application and sensor helper.
+The title-bar X and Alt+F4 minimize the app to the notification area. A single click on its icon restores the window. Select **Exit** from that icon's menu to fully terminate the main application and sensor helper.
 
 ## Troubleshooting
 
@@ -156,7 +151,7 @@ Choosing **Exit**, pressing Alt+F4, or selecting Exit from the notification-area
 - Confirm PawnIO is installed, then restart telemetry.
 - Restart Windows if the PawnIO installer requested it.
 - A particular sensor can only be shown if the motherboard, controller, and LibreHardwareMonitor expose it.
-- Do not add Defender exclusions. Version 0.8 is designed to use the current signed PawnIO path instead of WinRing0.
+- Do not add Defender exclusions. Version 0.9 uses the current signed PawnIO path instead of WinRing0.
 
 **The image remains after the app exits**
 
