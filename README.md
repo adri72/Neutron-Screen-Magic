@@ -1,4 +1,4 @@
-# Neutron Screen Magic 1.0
+# Neutron Screen Magic 1.3
 
 Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X Pro** internal USB display. It communicates directly with the panel, without requiring XYZ Nexus to remain open, and offers two operating modes:
 
@@ -10,7 +10,7 @@ Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X P
 
 ## Download and quick start
 
-1. Download the current [`NeutronScreenMagic-1.0-Portable.zip`](https://chatgpt.com/library?file_id=libfile_38b22884243481918e87510fcd367abd&account_id=personal) build.
+1. Download the portable ZIP from [GitHub Releases](https://github.com/adri72/Neutron-Screen-Magic/releases) when available. Version 1.3 has been committed; its release asset is pending publication.
 2. Extract the **complete** ZIP to a writable folder.
 3. Fully exit XYZ Nexus, including its notification-area process.
 4. Run `NeutronScreenMagic.exe`.
@@ -18,10 +18,10 @@ Neutron Screen Magic is a portable Windows application for the **XYZ Neutron X P
 
 Keep the executable, helper, and `libusb-1.0.dll` together. Preferences are written to `settings.ini` beside the app.
 
-Windows may show a SmartScreen warning because Neutron Screen Magic is independently built and is not code-signed. The SHA-256 of the packaged 1.0 ZIP is:
+Windows may show a SmartScreen warning because Neutron Screen Magic is independently built and is not code-signed. The SHA-256 of the tested 1.3 ZIP is:
 
 ```text
-0055c38438e9f6f2e79062d99e42847934e46ece207979869ef6d4f00e4ec4a6
+604efb344fe9a033219c611a87bce39f03c72810b3534cee2493ef73bdc16c45
 ```
 
 ## Telemetry and PawnIO
@@ -57,20 +57,19 @@ PawnIO is not bundled with Neutron Screen Magic and is not stored in this reposi
 
 Use PawnIO's official installer or removal instructions. Removing PawnIO disables the low-level CPU temperature, CPU package power, and motherboard fan readings until it is installed again; GPU and operating-system counters may still remain available.
 
-Version 1.0 does **not** install or extract WinRing0 and does not create `NeutronTelemetryHelper.sys`. Earlier experimental telemetry builds used the older driver path and should be replaced.
+Version 1.3 does **not** install or extract WinRing0 and does not create `NeutronTelemetryHelper.sys`. Earlier experimental telemetry builds used the older driver path and should be replaced.
 
 ### What telemetry mode shows
 
 - CPU and GPU temperatures and load, when exposed
-- CPU and GPU fan speeds in their corresponding cards
+- CPU and GPU fan speeds and package power in their corresponding cards
 - Memory use and disk activity
-- CPU and GPU package power, when exposed
 - Network download and upload rates
-- Additional detected cooling fans, three per rotating page
+- Additional detected cooling fans, up to four per rotating page
 
-The Cooling section automatically excludes the fan readings already used by the CPU and GPU cards. Each row shows the sensor name and its RPM. Options control whether 0-RPM fans are shown, the 1–30 second dashboard refresh interval, and the fan-page duration. A dash means the required sensor is not exposed or not currently available; it is different from a measured value of zero.
+The Cooling section automatically excludes the fan readings already used by the CPU and GPU cards. Each cooling row shows the fan label, hardware name, and aligned speed with its RPM unit. CPU/GPU fan and power values use the same font size as temperature and load. Memory and Network cards have compact heights, leaving space for four cooling fans with all cards enabled. Options control whether 0-RPM fans are shown, the 1–30 second dashboard refresh interval, and the fan-page duration. A dash means the required sensor is not exposed or not currently available; it is different from a measured value of zero.
 
-The Telemetry page has persistent switches for CPU, GPU, Memory, Power, Network, and Cooling. All are enabled by default. Turning a switch off removes that card and reflows the remaining dashboard immediately while telemetry is active.
+The Telemetry page has persistent switches for CPU, GPU, Memory, Network, and Cooling. All are enabled by default. Turning a switch off removes that card and reflows the remaining dashboard immediately while telemetry is active.
 
 The dashboard title, clock, and full localized date are centered. The clock and date use larger white type for improved readability on the narrow panel.
 
@@ -140,7 +139,7 @@ The app remembers whether Wallpaper or Telemetry was last active and can restore
 
 **Save screenshot** writes the exact 462 × 1920 dashboard or wallpaper frame currently sent to the panel. PNG and JPEG are supported. **Pause telemetry** leaves the current frame visible while suspending dashboard updates.
 
-The title-bar X and Alt+F4 minimize the app to the notification area. A single click on its icon restores the window. Select **Exit** from that icon's menu to fully terminate the main application and sensor helper.
+The title-bar X and Alt+F4 minimize the app to the notification area. A single click on its icon restores the window. Select **Exit** from the window icon menu or notification-area icon menu to fully terminate the main application and sensor helper.
 
 ## Troubleshooting
 
@@ -155,7 +154,7 @@ The title-bar X and Alt+F4 minimize the app to the notification area. A single c
 - Confirm PawnIO is installed, then restart telemetry.
 - Restart Windows if the PawnIO installer requested it.
 - A particular sensor can only be shown if the motherboard, controller, and LibreHardwareMonitor expose it.
-- Do not add Defender exclusions. Version 1.0 uses the current signed PawnIO path instead of WinRing0.
+- Do not add Defender exclusions. Version 1.3 uses the current signed PawnIO path instead of WinRing0.
 
 **The image remains after the app exits**
 

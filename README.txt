@@ -1,4 +1,4 @@
-NEUTRON SCREEN MAGIC 1.0 — PORTABLE
+NEUTRON SCREEN MAGIC 1.3 — PORTABLE
 ====================================
 
 Neutron Screen Magic controls the XYZ Neutron X Pro internal USB screen without
@@ -27,12 +27,12 @@ Wallpaper mode does not require PawnIO or administrator permission.
 
 The dashboard has a black background. CPU and GPU fan speeds appear in their
 respective cards. The Cooling section automatically lists the remaining fan
-sensors three per page as sensor name and current RPM. Additional pages rotate
+sensors up to four per page as sensor name and current RPM. Additional pages rotate
 without changing the rest of the dashboard. Fans at
 0 RPM can be included or hidden in Telemetry options. A dash means that the
 corresponding sensor is not exposed by the installed hardware.
 The helper makes no network connections and writes only a temporary sensor file,
-which is removed when telemetry stops. Version 1.0 does not use or extract
+which is removed when telemetry stops. Version 1.3 does not use or extract
 the obsolete WinRing0 driver detected by Microsoft Defender.
 
 PAWNIO DRIVER
@@ -65,7 +65,7 @@ OPTIONS
 Options are organized into General, Wallpaper, and Telemetry tabs.
 
 Dashboard cards
-    The Telemetry page provides switches for CPU, GPU, Memory, Power, Network,
+    The Telemetry page provides switches for CPU, GPU, Memory, Network,
     and Cooling. All cards are shown by default. Changes are remembered and,
     while telemetry is running, the display reflows immediately.
 
@@ -127,4 +127,3 @@ libusb-1.0.dll              Official libusb Windows runtime
 settings.ini                Created beside the EXE after saving preferences
 LICENSES\                   Third-party notices and license texts
 Source\                     Corresponding application and helper source
-
