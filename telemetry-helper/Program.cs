@@ -279,3 +279,4 @@ sealed class PdhDiskCounter
     static extern uint PdhGetFormattedCounterValue(IntPtr counter, uint format, out uint type, out PdhFmtCounterValue value);
 }
 
+

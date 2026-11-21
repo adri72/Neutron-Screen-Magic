@@ -16,8 +16,10 @@
 #include "stb_image_resize.h"
 #include "stb_image_write.h"
 #include "resource.h"
+#include "flow_field.h"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -48,6 +50,8 @@ constexpr UINT ID_SYSTEM_EXIT = 0x1F00;
 constexpr UINT ID_TIMER_RECONNECT = 1;
 constexpr UINT ID_WALLPAPER_MODE = 107;
 constexpr UINT ID_TELEMETRY_MODE = 108;
+constexpr UINT ID_CLOCK_MODE=110;
+constexpr UINT ID_FLOW_MODE=111;
 constexpr UINT ID_CARD_CPU = 330;
 constexpr UINT ID_CARD_GPU = 331;
 constexpr UINT ID_CARD_MEMORY = 332;
@@ -71,6 +75,14 @@ struct Header { uint32_t magic, length; uint16_t frame, format; uint32_t reserve
 #pragma pack(pop)
 
 HWND g_main{}, g_status{}, g_path{}, g_browse{}, g_apply{}, g_wallpaperMode{}, g_telemetryMode{},g_screenshot{},g_cardToggles[6]{};
+HWND g_clockMode{},g_design{},g_accent{},g_formatClock{},g_seconds{},g_date{},g_overlay{},g_overlaySelect{};
+std::atomic<bool> g_clockRunning{false};
+HWND g_flowMode{},g_flowControls[7]{};
+std::atomic<bool> g_flowRunning{false};
+std::atomic<int> g_flowDesign{0}, g_flowPalette{0},g_flowSpeed{100},g_flowDensity{900},g_flowGlow{2},g_flowFps{10};
+std::atomic<uint32_t> g_flowSeed{1741};
+bool g_wallpaperClock=false,g_clock24=false,g_clockSeconds=false,g_clockDate=true;
+int g_clockDesign=0,g_clockAccent=0,g_overlayColor=0;
 std::wstring g_imagePath;
 std::wstring g_statusText=L"Ready to send a wallpaper to your Neutron display.";
 std::wstring g_settingsPath;
@@ -137,8 +149,8 @@ void drawButton(const DRAWITEMSTRUCT* d){
     RECT sw{r.right-58,r.top+(r.bottom-r.top-24)/2,r.right-16,r.top+(r.bottom-r.top-24)/2+24};fillRound(dc,sw,24,on?C_ACCENT:RGB(190,198,211));
     int cx=on?sw.right-12:sw.left+12;HBRUSH dot=CreateSolidBrush(RGB(255,255,255));auto old=SelectObject(dc,dot);Ellipse(dc,cx-9,sw.top+3,cx+9,sw.bottom-3);SelectObject(dc,old);DeleteObject(dot);return;
   }
-  bool mode=id>=201&&id<=204;bool operation=id==ID_WALLPAPER_MODE||id==ID_TELEMETRY_MODE;bool optionTab=id>=310&&id<=312;
-  bool selected=(mode&&(id-201)==g_displayMode)||(operation&&((id==ID_TELEMETRY_MODE)==(g_operationMode==1)))||(optionTab&&(id-310)==g_optionsTab);
+  bool mode=id>=201&&id<=204;bool operation=id==ID_WALLPAPER_MODE||id==ID_TELEMETRY_MODE||id==ID_CLOCK_MODE||id==ID_FLOW_MODE;bool optionTab=id>=310&&id<=312;
+  bool selected=(mode&&(id-201)==g_displayMode)||(operation&&((id==ID_FLOW_MODE?3:id==ID_CLOCK_MODE?2:id==ID_TELEMETRY_MODE?1:0)==g_operationMode))||(optionTab&&(id-310)==g_optionsTab);
   COLORREF bg=C_CARD,fg=C_TEXT,bd=C_BORDER;
   if(id==104||id==IDOK){bg=down?C_ACCENT_DARK:C_ACCENT;fg=RGB(255,255,255);bd=bg;}
   else if(selected){bg=RGB(232,238,255);fg=C_ACCENT;bd=C_ACCENT;}
@@ -163,10 +175,14 @@ void loadSettings() {
   wchar_t p[32768]{};
   GetPrivateProfileStringW(L"Wallpaper",L"Image",L"",p,32768,g_settingsPath.c_str()); g_imagePath=p;
   g_displayMode=std::clamp((int)GetPrivateProfileIntW(L"Wallpaper",L"Mode",0,g_settingsPath.c_str()),0,3);
-  g_operationMode=std::clamp((int)GetPrivateProfileIntW(L"Options",L"OperatingMode",0,g_settingsPath.c_str()),0,1);
+  g_operationMode=std::clamp((int)GetPrivateProfileIntW(L"Options",L"OperatingMode",0,g_settingsPath.c_str()),0,3);
   g_refreshSeconds=std::clamp((int)GetPrivateProfileIntW(L"Telemetry",L"RefreshSeconds",3,g_settingsPath.c_str()),1,30);
   g_fanPageSeconds=std::clamp((int)GetPrivateProfileIntW(L"Telemetry",L"FanPageSeconds",6,g_settingsPath.c_str()),3,60);
-  g_lastActiveState=std::clamp((int)GetPrivateProfileIntW(L"Options",L"LastActiveState",0,g_settingsPath.c_str()),0,2);
+  g_lastActiveState=std::clamp((int)GetPrivateProfileIntW(L"Options",L"LastActiveState",0,g_settingsPath.c_str()),0,4);
+  g_wallpaperClock=readBool(L"WallpaperClock",false);g_clock24=readBool(L"Clock24",false);g_clockSeconds=readBool(L"ClockSeconds",false);g_clockDate=readBool(L"ClockDate",true);
+  g_clockDesign=std::clamp((int)GetPrivateProfileIntW(L"Clock",L"Design",0,g_settingsPath.c_str()),0,3);g_clockAccent=std::clamp((int)GetPrivateProfileIntW(L"Clock",L"Accent",0,g_settingsPath.c_str()),0,3);g_overlayColor=std::clamp((int)GetPrivateProfileIntW(L"Clock",L"OverlayColor",0,g_settingsPath.c_str()),0,2);
+  auto flowSetting=[&](const wchar_t* key,int fallback,int minimum,int maximum){return std::clamp((int)GetPrivateProfileIntW(L"Generative",key,fallback,g_settingsPath.c_str()),minimum,maximum);};
+  g_flowDesign=flowSetting(L"Design",0,0,3);g_flowPalette=flowSetting(L"Palette",0,0,3);g_flowSpeed=flowSetting(L"Speed",100,25,200);g_flowDensity=flowSetting(L"Density",900,150,2400);g_flowGlow=flowSetting(L"Glow",2,0,3);g_flowFps=flowSetting(L"FPS",10,5,30);g_flowSeed=(uint32_t)GetPrivateProfileIntW(L"Generative",L"Seed",1741,g_settingsPath.c_str());
   g_startWithWindows=readBool(L"StartWithWindows",false);
   g_startMinimized=readBool(L"StartMinimized",false);
   g_closeToTray=readBool(L"CloseToTray",true);
@@ -183,6 +199,8 @@ void writeBool(const wchar_t* key,bool value) {
 }
 
 void saveSettings() {
+  auto flowSave=[&](const wchar_t* key,int value){auto v=std::to_wstring(value);WritePrivateProfileStringW(L"Generative",key,v.c_str(),g_settingsPath.c_str());};flowSave(L"Design",g_flowDesign);flowSave(L"Palette",g_flowPalette);flowSave(L"Speed",g_flowSpeed);flowSave(L"Density",g_flowDensity);flowSave(L"Glow",g_flowGlow);flowSave(L"FPS",g_flowFps);auto seed=std::to_wstring(g_flowSeed.load());WritePrivateProfileStringW(L"Generative",L"Seed",seed.c_str(),g_settingsPath.c_str());
+  writeBool(L"WallpaperClock",g_wallpaperClock);writeBool(L"Clock24",g_clock24);writeBool(L"ClockSeconds",g_clockSeconds);writeBool(L"ClockDate",g_clockDate);auto design=std::to_wstring(g_clockDesign),accent=std::to_wstring(g_clockAccent),color=std::to_wstring(g_overlayColor);WritePrivateProfileStringW(L"Clock",L"Design",design.c_str(),g_settingsPath.c_str());WritePrivateProfileStringW(L"Clock",L"Accent",accent.c_str(),g_settingsPath.c_str());WritePrivateProfileStringW(L"Clock",L"OverlayColor",color.c_str(),g_settingsPath.c_str());
   WritePrivateProfileStringW(L"Wallpaper",L"Image",g_imagePath.c_str(),g_settingsPath.c_str());
   auto mode=std::to_wstring(g_displayMode); WritePrivateProfileStringW(L"Wallpaper",L"Mode",mode.c_str(),g_settingsPath.c_str());
   auto operatingMode=std::to_wstring(g_operationMode); WritePrivateProfileStringW(L"Options",L"OperatingMode",operatingMode.c_str(),g_settingsPath.c_str());
@@ -452,6 +470,9 @@ void telemetryWorker(){
   closeDisplay();stopTelemetryHelper();g_telemetryRunning=false;g_busy=false;postStatus(L"Telemetry stopped. The final dashboard frame remains on screen.");PostMessageW(g_main,WM_TELEMETRY_STOPPED,0,0);
 }
 
+#include "clocks.inc"
+#include "flow_worker.inc"
+
 void applyWorker(std::wstring path, int mode) {
   postStatus(L"Preparing image…");
   auto jpg = composeJpeg(path, mode);
@@ -520,12 +541,21 @@ void beginApply() {
   if(g_imagePath.empty()){g_busy=false;chooseImage();return;}
   saveSettings();
   closeDisplay(); if(g_worker.joinable())g_worker.join();
-  g_worker=std::thread(applyWorker,g_imagePath,g_displayMode);
+  g_shouldMaintain=false;
+  if(g_wallpaperClock)g_worker=std::thread(clockWorker,true,g_imagePath,g_displayMode);else g_worker=std::thread(applyWorker,g_imagePath,g_displayMode);
 }
+
+void beginFlow(){
+  if(g_flowRunning){stopActiveWorker();updateOperatingModeUi();return;}
+  stopActiveWorker();g_shouldMaintain=false;g_busy=true;g_flowRunning=true;SetWindowTextW(g_apply,L"Stop animation");g_worker=std::thread(flowWorker);
+}
+
+void beginClock(){stopActiveWorker();g_shouldMaintain=false;g_busy=true;g_worker=std::thread(clockWorker,false,std::wstring(),0);}
 
 void beginTelemetry(){
   if(g_telemetryRunning&&g_telemetryPaused){g_telemetryPaused=false;updateOperatingModeUi();return;}
-  if(g_telemetryRunning||g_busy){stopActiveWorker();updateOperatingModeUi();return;}
+  if(g_telemetryRunning){stopActiveWorker();updateOperatingModeUi();return;}
+  if(g_busy)stopActiveWorker();
   if(!pawnIoInstalled()){openPawnIoDownload();return;}
   stopActiveWorker();if(g_busy.exchange(true))return;g_shouldMaintain=false;g_stopTelemetry=false;SetWindowTextW(g_apply,L"Stop telemetry");
   g_worker=std::thread(telemetryWorker);
@@ -536,9 +566,11 @@ void toggleTelemetryPause(){if(!g_telemetryRunning)return;g_telemetryPaused=!g_t
 void updateOperatingModeUi(){
   bool wallpaper=g_operationMode==0;ShowWindow(g_path,wallpaper?SW_SHOW:SW_HIDE);ShowWindow(g_browse,wallpaper?SW_SHOW:SW_HIDE);
   for(int i=201;i<=204;i++)ShowWindow(GetDlgItem(g_main,i),wallpaper?SW_SHOW:SW_HIDE);
-  for(int i=0;i<6;i++)if(g_cardToggles[i])ShowWindow(g_cardToggles[i],wallpaper||i==3?SW_HIDE:SW_SHOW);
-  SetWindowTextW(g_apply,wallpaper?L"Apply wallpaper":(g_telemetryRunning?L"Stop telemetry":(pawnIoInstalled()?L"Start telemetry":L"Download PawnIO")));
-  InvalidateRect(g_wallpaperMode,nullptr,TRUE);InvalidateRect(g_telemetryMode,nullptr,TRUE);InvalidateRect(g_main,nullptr,TRUE);
+  for(int i=0;i<6;i++)if(g_cardToggles[i])ShowWindow(g_cardToggles[i],g_operationMode!=1||i==3?SW_HIDE:SW_SHOW);
+  for(auto c:{g_design,g_accent,g_formatClock,g_seconds,g_date})ShowWindow(c,g_operationMode==2?SW_SHOW:SW_HIDE);ShowWindow(g_overlay,wallpaper?SW_SHOW:SW_HIDE);ShowWindow(g_overlaySelect,wallpaper?SW_SHOW:SW_HIDE);
+  for(auto control:g_flowControls)if(control)ShowWindow(control,g_operationMode==3?SW_SHOW:SW_HIDE);
+  SetWindowTextW(g_apply,g_operationMode==3?(g_flowRunning?L"Stop animation":L"Start animation"):g_operationMode==2?L"Apply clock":wallpaper?L"Apply wallpaper":(g_telemetryRunning?L"Stop telemetry":(pawnIoInstalled()?L"Start telemetry":L"Download PawnIO")));
+  InvalidateRect(g_flowMode,nullptr,TRUE);InvalidateRect(g_clockMode,nullptr,TRUE);InvalidateRect(g_wallpaperMode,nullptr,TRUE);InvalidateRect(g_telemetryMode,nullptr,TRUE);InvalidateRect(g_main,nullptr,TRUE);
 }
 
 struct OptionHandles { HWND tabs[3]{},start{},minimized{},closeTray{},reconnect{},restore{},exitApply{},showZero{},refreshLabel{},refreshEdit{},pageLabel{},pageEdit{},fanInfo{},folderInfo{},wallpaperInfo{}; } g_opt;
@@ -595,8 +627,22 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_CREATE: {
       g_main=h;
       HMENU systemMenu=GetSystemMenu(h,FALSE);if(systemMenu){ModifyMenuW(systemMenu,SC_CLOSE,MF_BYCOMMAND|MF_STRING,ID_SYSTEM_EXIT,L"Exit");}
-      g_wallpaperMode=CreateWindowW(L"BUTTON",L"Wallpaper",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,32,88,264,40,h,(HMENU)ID_WALLPAPER_MODE,nullptr,nullptr);
-      g_telemetryMode=CreateWindowW(L"BUTTON",L"Telemetry dashboard",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,308,88,272,40,h,(HMENU)ID_TELEMETRY_MODE,nullptr,nullptr);
+      g_wallpaperMode=CreateWindowW(L"BUTTON",L"Wallpaper",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,32,88,128,40,h,(HMENU)ID_WALLPAPER_MODE,nullptr,nullptr);
+      g_telemetryMode=CreateWindowW(L"BUTTON",L"Telemetry",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,172,88,128,40,h,(HMENU)ID_TELEMETRY_MODE,nullptr,nullptr);
+      g_clockMode=CreateWindowW(L"BUTTON",L"Clock",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,312,88,128,40,h,(HMENU)ID_CLOCK_MODE,nullptr,nullptr);
+      g_flowMode=CreateWindowW(L"BUTTON",L"Generative",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,452,88,128,40,h,(HMENU)ID_FLOW_MODE,nullptr,nullptr);
+      auto combo=[&](int id,int x,int y,int width,std::initializer_list<const wchar_t*> items,int selected){HWND c=CreateWindowW(L"COMBOBOX",L"",WS_CHILD|CBS_DROPDOWNLIST|WS_VSCROLL,x,y,width,220,h,(HMENU)(INT_PTR)id,nullptr,nullptr);SendMessageW(c,WM_SETFONT,(WPARAM)g_font,TRUE);for(auto item:items)SendMessageW(c,CB_ADDSTRING,0,(LPARAM)item);SendMessageW(c,CB_SETCURSEL,selected,0);return c;};
+      g_flowControls[6]=combo(376,32,154,264,{L"Flow Field",L"Liquid Waves",L"Star Tunnel",L"Orbital Geometry"},g_flowDesign.load());
+      g_flowControls[0]=combo(370,308,154,272,{L"Palette: Neon",L"Palette: Ocean",L"Palette: Ember",L"Palette: Silver"},g_flowPalette.load());
+      g_flowControls[1]=combo(371,32,194,264,{L"Speed: Slow",L"Speed: Normal",L"Speed: Fast"},g_flowSpeed<75?0:g_flowSpeed>140?2:1);
+      g_flowControls[2]=combo(372,308,194,272,{L"Density: Light (450)",L"Density: Balanced (900)",L"Density: Rich (1500)"},g_flowDensity<675?0:g_flowDensity>1200?2:1);
+      g_flowControls[3]=combo(373,32,234,264,{L"Glow: Fine",L"Glow: Soft",L"Glow: Luminous",L"Glow: Bloom"},g_flowGlow.load());
+      g_flowControls[4]=combo(374,308,234,272,{L"Frame limit: 5 FPS",L"Frame limit: 10 FPS",L"Frame limit: 15 FPS",L"Frame limit: 20 FPS",L"Frame limit: 30 FPS"},g_flowFps<=5?0:g_flowFps<=10?1:g_flowFps<=15?2:g_flowFps<=20?3:4);
+      g_flowControls[5]=CreateWindowW(L"BUTTON",L"Randomize",WS_CHILD|BS_OWNERDRAW,32,274,548,30,h,(HMENU)375,nullptr,nullptr);
+      g_design=combo(350,32,154,548,{L"Monumental digital",L"Analog instrument",L"Word clock",L"Orbital"},g_clockDesign);g_accent=combo(351,32,206,264,{L"Cobalt accent",L"Magenta accent",L"Amber accent",L"Mint accent"},g_clockAccent);g_formatClock=combo(352,308,206,272,{L"12-hour clock",L"24-hour clock"},g_clock24?1:0);
+      g_seconds=CreateWindowW(L"BUTTON",L"Show seconds",WS_CHILD|BS_AUTOCHECKBOX,32,260,264,32,h,(HMENU)353,nullptr,nullptr);g_date=CreateWindowW(L"BUTTON",L"Show date",WS_CHILD|BS_AUTOCHECKBOX,308,260,264,32,h,(HMENU)354,nullptr,nullptr);SendMessageW(g_seconds,BM_SETCHECK,g_clockSeconds?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(g_date,BM_SETCHECK,g_clockDate?BST_CHECKED:BST_UNCHECKED,0);
+      g_overlay=CreateWindowW(L"BUTTON",L"Show clock and date",WS_CHILD|BS_AUTOCHECKBOX,32,220,300,30,h,(HMENU)355,nullptr,nullptr);SendMessageW(g_overlay,BM_SETCHECK,g_wallpaperClock?BST_CHECKED:BST_UNCHECKED,0);g_overlaySelect=combo(356,350,220,230,{L"Auto text color",L"White text",L"Black text"},g_overlayColor);
+      for(auto c:{g_seconds,g_date,g_overlay})SendMessageW(c,WM_SETFONT,(WPARAM)g_font,TRUE);
       g_path=CreateWindowExW(0,L"EDIT",g_imagePath.empty()?L"Choose an image…":g_imagePath.c_str(),WS_CHILD|WS_VISIBLE|ES_READONLY|ES_AUTOHSCROLL,90,166,374,32,h,(HMENU)101,nullptr,nullptr);
       SendMessageW(g_path,WM_SETFONT,(WPARAM)g_font,TRUE);SendMessageW(g_path,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(5,5));
       g_browse=CreateWindowW(L"BUTTON",L"Browse",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,476,162,104,40,h,(HMENU)102,nullptr,nullptr);
@@ -611,11 +657,14 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       return 0;
     }
     case WM_COMMAND:
+      if(LOWORD(w)==376&&HIWORD(w)==CBN_SELCHANGE){g_flowDesign=(int)SendMessageW(g_flowControls[6],CB_GETCURSEL,0,0);saveSettings();return 0;}
+      if(LOWORD(w)>=370&&LOWORD(w)<=375){int id=LOWORD(w);if(id==375){g_flowSeed=g_flowSeed.load()+0x9E3779B9u;}else if(HIWORD(w)==CBN_SELCHANGE){int selected=(int)SendMessageW(g_flowControls[id-370],CB_GETCURSEL,0,0);if(selected<0)return 0;if(id==370)g_flowPalette=selected;if(id==371){const int values[]={50,100,170};g_flowSpeed=values[std::clamp(selected,0,2)];}if(id==372){const int values[]={450,900,1500};g_flowDensity=values[std::clamp(selected,0,2)];}if(id==373)g_flowGlow=selected;if(id==374){const int values[]={5,10,15,20,30};g_flowFps=values[std::clamp(selected,0,4)];}}else return 0;saveSettings();return 0;}
+      if(LOWORD(w)>=350&&LOWORD(w)<=356){int id=LOWORD(w);if(id==350)g_clockDesign=(int)SendMessageW(g_design,CB_GETCURSEL,0,0);if(id==351)g_clockAccent=(int)SendMessageW(g_accent,CB_GETCURSEL,0,0);if(id==352)g_clock24=SendMessageW(g_formatClock,CB_GETCURSEL,0,0)==1;if(id==353)g_clockSeconds=SendMessageW(g_seconds,BM_GETCHECK,0,0)==BST_CHECKED;if(id==354)g_clockDate=SendMessageW(g_date,BM_GETCHECK,0,0)==BST_CHECKED;if(id==355)g_wallpaperClock=SendMessageW(g_overlay,BM_GETCHECK,0,0)==BST_CHECKED;if(id==356)g_overlayColor=(int)SendMessageW(g_overlaySelect,CB_GETCURSEL,0,0);saveSettings();g_dashboardRevision++;return 0;}
       if (LOWORD(w)==102) chooseImage();
-      if (LOWORD(w)==104){if(g_operationMode==0)beginApply();else beginTelemetry();}
+      if (LOWORD(w)==104){if(g_operationMode==0)beginApply();else if(g_operationMode==2)beginClock();else if(g_operationMode==3)beginFlow();else beginTelemetry();}
       if (LOWORD(w)==106) showOptions();
       if (LOWORD(w)==109) saveCurrentDisplayImage();
-      if(LOWORD(w)==ID_WALLPAPER_MODE||LOWORD(w)==ID_TELEMETRY_MODE){g_operationMode=LOWORD(w)==ID_TELEMETRY_MODE?1:0;saveSettings();updateOperatingModeUi();}
+      if(LOWORD(w)==ID_WALLPAPER_MODE||LOWORD(w)==ID_TELEMETRY_MODE||LOWORD(w)==ID_CLOCK_MODE||LOWORD(w)==ID_FLOW_MODE){g_operationMode=LOWORD(w)==ID_FLOW_MODE?3:LOWORD(w)==ID_CLOCK_MODE?2:LOWORD(w)==ID_TELEMETRY_MODE?1:0;saveSettings();updateOperatingModeUi();}
       if(LOWORD(w)>=201&&LOWORD(w)<=204){g_displayMode=LOWORD(w)-201;saveSettings();for(int i=201;i<=204;i++)InvalidateRect(GetDlgItem(h,i),nullptr,TRUE);}
       if(LOWORD(w)>=ID_CARD_CPU&&LOWORD(w)<=ID_CARD_COOLING){int index=LOWORD(w)-ID_CARD_CPU;uint32_t bit=1u<<index;uint32_t cards=g_visibleCards.load();cards^=bit;g_visibleCards=cards;SetWindowLongPtrW(g_cardToggles[index],GWLP_USERDATA,(cards&bit)!=0);InvalidateRect(g_cardToggles[index],nullptr,TRUE);saveSettings();g_dashboardRevision++;return 0;}
       return 0;
@@ -633,9 +682,10 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       PAINTSTRUCT ps;HDC dc=BeginPaint(h,&ps);RECT c;GetClientRect(h,&c);HBRUSH bg=CreateSolidBrush(C_BG);FillRect(dc,&c,bg);DeleteObject(bg);
       DrawIconEx(dc,32,24,g_icon,44,44,0,nullptr,DI_NORMAL);RECT title{90,22,455,50};drawTextAt(dc,L"Neutron Screen Magic",title,g_fontTitle,C_TEXT);
       RECT sub{90,49,455,72};drawTextAt(dc,L"A little magic for your case display",sub,g_fontSmall,C_MUTED);
-      if(g_operationMode==0){RECT card{24,142,588,218};fillRound(dc,card,18,C_CARD,C_BORDER);RECT il{42,157,78,202};drawTextAt(dc,L"✦",il,g_fontTitle,C_ACCENT,DT_CENTER|DT_VCENTER|DT_SINGLELINE);RECT ml{32,224,580,249};drawTextAt(dc,L"DISPLAY MODE",ml,g_fontSmall,C_MUTED);}
-      else {RECT label{32,128,580,146};drawTextAt(dc,L"DASHBOARD CARDS",label,g_fontSmall,C_MUTED);}
-      RECT foot{212,450,580,488};drawTextAt(dc,g_operationMode==0?L"Direct USB  •  Portable  •  Static wallpaper":L"LibreHardwareMonitor  •  Live sensors",foot,g_fontSmall,C_MUTED,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+      if(g_operationMode==0){RECT card{24,142,588,218};fillRound(dc,card,18,C_CARD,C_BORDER);RECT il{42,157,78,202};drawTextAt(dc,L"✦",il,g_fontTitle,C_ACCENT,DT_CENTER|DT_VCENTER|DT_SINGLELINE);}
+      else if(g_operationMode==1){RECT label{32,128,580,146};drawTextAt(dc,L"DASHBOARD CARDS",label,g_fontSmall,C_MUTED);}
+      else if(g_operationMode==3){RECT label{32,128,580,150};drawTextAt(dc,L"NATIVE ANIMATION  •  LIVE CONTROLS",label,g_fontSmall,C_MUTED);}
+      RECT foot{212,450,580,488};drawTextAt(dc,g_operationMode==3?L"Native animation  •  Live controls":g_operationMode==2?L"Native clock  •  Local time":g_operationMode==0?L"Direct USB  •  Portable  •  Wallpaper":L"LibreHardwareMonitor  •  Live sensors",foot,g_fontSmall,C_MUTED,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
       EndPaint(h,&ps);return 0;
     }
     case WM_CTLCOLOREDIT:{SetBkColor((HDC)w,C_CARD);SetTextColor((HDC)w,C_TEXT);return (LRESULT)GetStockObject(WHITE_BRUSH);}
@@ -653,9 +703,9 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_TRAY:
       if(l==WM_LBUTTONUP||l==WM_LBUTTONDBLCLK){showMain();return 0;}
       if(l==WM_RBUTTONUP){
-        POINT p;GetCursorPos(&p);HMENU menu=CreatePopupMenu();AppendMenuW(menu,MF_STRING,401,L"Open Neutron Screen Magic");AppendMenuW(menu,MF_STRING,402,g_operationMode==0?L"Apply wallpaper":(g_telemetryRunning?L"Stop telemetry":L"Start telemetry"));if(g_telemetryRunning)AppendMenuW(menu,MF_STRING,405,g_telemetryPaused?L"Resume telemetry":L"Pause telemetry");AppendMenuW(menu,MF_STRING,406,L"Save current display image…");AppendMenuW(menu,MF_STRING,403,L"Options…");AppendMenuW(menu,MF_SEPARATOR,0,nullptr);AppendMenuW(menu,MF_STRING,404,L"Exit");
+        POINT p;GetCursorPos(&p);HMENU menu=CreatePopupMenu();AppendMenuW(menu,MF_STRING,401,L"Open Neutron Screen Magic");AppendMenuW(menu,MF_STRING,402,g_operationMode==3?(g_flowRunning?L"Stop animation":L"Start animation"):g_operationMode==2?L"Apply clock":g_operationMode==0?L"Apply wallpaper":(g_telemetryRunning?L"Stop telemetry":L"Start telemetry"));if(g_telemetryRunning)AppendMenuW(menu,MF_STRING,405,g_telemetryPaused?L"Resume telemetry":L"Pause telemetry");AppendMenuW(menu,MF_STRING,406,L"Save current display image…");AppendMenuW(menu,MF_STRING,403,L"Options…");AppendMenuW(menu,MF_SEPARATOR,0,nullptr);AppendMenuW(menu,MF_STRING,404,L"Exit");
         SetForegroundWindow(h);int cmd=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_NONOTIFY,p.x,p.y,0,h,nullptr);DestroyMenu(menu);
-        if(cmd==401)showMain();else if(cmd==402){if(g_operationMode==0)beginApply();else beginTelemetry();}else if(cmd==403)showOptions();else if(cmd==405)toggleTelemetryPause();else if(cmd==406)saveCurrentDisplayImage();else if(cmd==404){g_exitRequested=true;DestroyWindow(h);}return 0;
+        if(cmd==401)showMain();else if(cmd==402){if(g_operationMode==0)beginApply();else if(g_operationMode==2)beginClock();else if(g_operationMode==3)beginFlow();else beginTelemetry();}else if(cmd==403)showOptions();else if(cmd==405)toggleTelemetryPause();else if(cmd==406)saveCurrentDisplayImage();else if(cmd==404){g_exitRequested=true;DestroyWindow(h);}return 0;
       }break;
     case WM_SYSCOMMAND:if((w&0xFFF0)==ID_SYSTEM_EXIT){g_exitRequested=true;DestroyWindow(h);return 0;}break;
     case WM_CLOSE:addTrayIcon();ShowWindow(h,SW_HIDE);return 0;
@@ -676,8 +726,8 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int show) {
   WNDCLASSEXW wc{sizeof(wc)}; wc.lpfnWndProc=wndProc; wc.hInstance=inst; wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
   wc.hbrBackground=nullptr; wc.lpszClassName=L"NeutronScreenMagicWindow"; wc.hIcon=g_icon; wc.hIconSm=g_icon;
   RegisterClassExW(&wc);
-  bool startup=wcsstr(GetCommandLineW(),L"--startup")!=nullptr;bool restore=startup&&g_restoreLastState&&g_lastActiveState!=0&&(g_lastActiveState==2||!g_imagePath.empty());if(restore)g_operationMode=g_lastActiveState==2?1:0;
-  g_main=CreateWindowExW(0,wc.lpszClassName,L"Neutron Screen Magic 1.3",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
+  bool startup=wcsstr(GetCommandLineW(),L"--startup")!=nullptr;bool restore=startup&&g_restoreLastState&&g_lastActiveState!=0&&(g_lastActiveState>=2||!g_imagePath.empty());if(restore)g_operationMode=g_lastActiveState==4?3:g_lastActiveState==3?2:g_lastActiveState==2?1:0;
+  g_main=CreateWindowExW(0,wc.lpszClassName,L"Neutron Screen Magic 1.4.2",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
                          CW_USEDEFAULT,CW_USEDEFAULT,628,530,nullptr,nullptr,inst,nullptr);
   if(startup&&(g_startMinimized||(restore&&g_lastActiveState==1&&g_exitAfterApply))){
     if(!g_exitAfterApply)addTrayIcon();
@@ -688,4 +738,5 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int show) {
   MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
   DeleteObject(g_font);DeleteObject(g_fontMedium);DeleteObject(g_fontTitle);DeleteObject(g_fontSmall);return 0;
 }
+
 

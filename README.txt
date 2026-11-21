@@ -1,129 +1,150 @@
-NEUTRON SCREEN MAGIC 1.3 — PORTABLE
-====================================
+NEUTRON SCREEN MAGIC 1.4.2
+=========================
 
-Neutron Screen Magic controls the XYZ Neutron X Pro internal USB screen without
-XYZ Nexus. It now provides two operating modes:
-
-  Wallpaper            Send a static image with essentially zero idle CPU use.
-  Telemetry dashboard  Show live system sensors on a black dashboard.
+Portable Windows utility for the XYZ Neutron X Pro USB display (462 x 1920).
+XYZ Nexus is not required. Four modes are available: Wallpaper, Telemetry,
+Clock and Generative. The display retains its last image after the app exits.
 
 QUICK START
 -----------
-1. Extract the complete Portable folder.
-2. Fully exit XYZ Nexus.
+1. Extract the complete ZIP to a writable folder.
+2. Exit XYZ Nexus if it is installed and running.
 3. Run NeutronScreenMagic.exe.
-4. Choose Wallpaper or Telemetry dashboard.
+4. Select a mode and use its main action button.
 
-The display retains its final frame after the application exits.
+To retain preferences when updating, exit the old app and copy settings.ini
+from its folder into this one. Preferences are stored beside the executable.
 
-TELEMETRY MODE
---------------
-Telemetry uses the bundled NeutronTelemetryHelper.exe, LibreHardwareMonitor
-0.9.6, and the digitally signed PawnIO driver to read available CPU, GPU, fan,
-memory, storage, power, and network sensors. PawnIO is not bundled. If it is not
-installed, the telemetry action becomes Download PawnIO and opens the official
-https://pawnio.eu/ download page. Install it once, then return to the app.
-Wallpaper mode does not require PawnIO or administrator permission.
+ONE-TIME DISPLAY DRIVER SETUP
+----------------------------
+The image-transfer interface must use Microsoft's WinUSB driver. If it already
+works with Magic, no driver change is needed.
 
-The dashboard has a black background. CPU and GPU fan speeds appear in their
-respective cards. The Cooling section automatically lists the remaining fan
-sensors up to four per page as sensor name and current RPM. Additional pages rotate
-without changing the rest of the dashboard. Fans at
-0 RPM can be included or hidden in Telemetry options. A dash means that the
-corresponding sensor is not exposed by the installed hardware.
-The helper makes no network connections and writes only a temporary sensor file,
-which is removed when telemetry stops. Version 1.3 does not use or extract
-the obsolete WinRing0 driver detected by Microsoft Defender.
+1. Download Zadig from https://zadig.akeo.ie/ and run it as Administrator.
+2. Select Options > List All Devices.
+3. Select HL-VMAX-USB-Device (Interface 0).
+4. Verify VID 33C3, PID 0E02, interface 00 (MI_00), and target driver WinUSB.
+5. Select Install Driver or Replace Driver, then reopen Magic.
 
-PAWNIO DRIVER
--------------
-PawnIO is installed as the Windows service named PawnIO and is shared by software
-that supports this modern hardware-access driver. It remains installed when the
-portable folder is removed. Download, update, or remove PawnIO using the official
-installer from https://pawnio.eu/. Removing PawnIO disables the low-level CPU
-temperature, package power, and motherboard fan readings until it is installed
-again. Neutron Screen Magic does not redistribute PawnIO.
+Leave Interface 1 / MI_01 (USB serial / COM port) unchanged. Do not change
+drivers for other devices. Keep libusb-1.0.dll beside NeutronScreenMagic.exe.
 
-WINDOW AND EXIT BEHAVIOR
-------------------------
-The title-bar X and Alt+F4 minimize the app to the notification area. Click the
-notification icon once to restore the window. Choose Exit from that icon's menu
-to fully terminate the application and telemetry helper.
+WALLPAPER
+---------
+Choose an image, a layout, and Apply wallpaper:
+  Fill     Preserve proportions and crop excess edges.
+  Fit      Preserve the complete image with black bars if required.
+  Center   Keep native image dimensions and center it.
+  Stretch  Scale to the full panel dimensions.
 
-The "Minimize to the notification area" option applies only when minimizing the
-window. It does not prevent Exit from closing the application.
+Enable Show clock and date to overlay the time at the same position as the
+telemetry clock. Auto text color samples the image behind the text. White and
+Black overrides are available, with a contrasting shadow for readability.
+The overlay uses the time format, date visibility and seconds settings from
+Clock mode. Enable the overlay and select Apply wallpaper to start it.
 
-DISPLAY MODES
--------------
-Fill     Scale proportionally and crop excess edges.
-Fit      Show the complete image with black bars if required.
-Center   Keep native pixel dimensions and center the image.
-Stretch  Force the image to the panel's complete dimensions.
+Static wallpapers can remain on the panel after Exit. The clock overlay needs
+Magic to stay running; exiting leaves the last displayed time on screen.
+Exit after applying applies to static wallpapers, not live wallpaper clocks.
 
-OPTIONS
--------
-Options are organized into General, Wallpaper, and Telemetry tabs.
+TELEMETRY
+---------
+Select Telemetry, then Start telemetry. The black dashboard shows available
+CPU/GPU temperature, load, fan speed and power; memory; disk activity; network
+rates; and additional cooling fans. Individual card switches update the live
+display and are remembered. Fan readings already shown in CPU/GPU cards are
+excluded from Cooling. Cooling fits up to four fans per rotating page.
 
-Dashboard cards
-    The Telemetry page provides switches for CPU, GPU, Memory, Network,
-    and Cooling. All cards are shown by default. Changes are remembered and,
-    while telemetry is running, the display reflows immediately.
+Options > Telemetry controls the refresh interval (1-30 seconds), cooling page
+duration (3-60 seconds), and whether fans reporting 0 RPM are shown. A dash
+means a reading is unavailable. Sensors depend on hardware and library support.
 
-Start with Windows
-    Adds or removes a per-user startup entry only when toggled.
+Telemetry uses NeutronTelemetryHelper.exe with LibreHardwareMonitor 0.9.6.
+Low-level CPU and motherboard sensors require the independently installed
+PawnIO driver. If missing, Download PawnIO opens https://pawnio.eu/.
+Install from the official site, approve its administrator prompt, and restart
+Windows only if requested. Then return to Magic and start telemetry.
 
-Start minimized
-    Hides the main window during Windows startup when resident mode is used.
+WinUSB transfers images to the display; PawnIO enables hardware sensor access.
+Wallpaper, Clock and Generative modes do not need PawnIO or the sensor helper.
+PawnIO is not bundled. It remains installed when Magic's folder is removed.
+Use the official PawnIO installer or removal instructions to uninstall it.
+Magic does not use WinRing0 or create NeutronTelemetryHelper.sys.
 
-Restore the last active display state at startup
-    Restores the last displayed wallpaper or restarts telemetry when launched
-    with Windows. Telemetry restoration may show the sensor permission prompt.
+Pause telemetry holds the final dashboard frame. Resume continues the sensor
+session. Telemetry requests administrator permission and writes a temporary
+local snapshot that is removed when it stops. The helper sends no network data.
 
-Exit after applying
-    Applies to Wallpaper mode. Off by default. The panel retains the image.
-
-Minimize to the notification area
-    Hides the app in the notification area when the window is minimized.
-
-Reconnect automatically
-    Reconnects the display when applicable.
-
-Show cooling fans reporting 0 RPM
-    Includes inactive or unconnected fan headers in the Cooling pages.
-
-Dashboard refresh interval
-    Controls how often telemetry values and the panel frame are refreshed,
-    from 1 to 30 seconds.
-
-Cooling page duration
-    Controls how long each pair of additional fan readings remains visible.
-
-SCREENSHOTS AND PAUSE
----------------------
-Save screenshot saves the exact 462 x 1920 frame currently being sent to the
-panel. PNG is the default; JPEG is also available. The app remembers the last
-folder and offers to open it after saving. The same command is available from
-the notification-area menu.
-
-Pause telemetry stops dashboard updates while leaving the final frame on the
-display. Resume telemetry continues using the existing sensor session.
-
-PORTABILITY
------------
-Preferences are stored in settings.ini beside the EXE. No installer or service
-is used. The optional Start with Windows setting is the only feature that writes
-to the registry, and disabling it removes that entry.
-
-USB REQUIREMENT
----------------
-Interface MI_00 of USB VID 33C3 / PID 0E02 must use WinUSB. Interface MI_01
-(USB Serial / COM3) must remain unchanged.
-
-FILES
+CLOCK
 -----
-NeutronScreenMagic.exe      Main native 64-bit Windows application
-NeutronTelemetryHelper.exe  Portable LibreHardwareMonitor sensor helper
-libusb-1.0.dll              Official libusb Windows runtime
-settings.ini                Created beside the EXE after saving preferences
-LICENSES\                   Third-party notices and license texts
-Source\                     Corresponding application and helper source
+Select Clock, choose a design and Apply clock:
+  Monumental digital  Large stacked hours and minutes.
+  Analog instrument   Tick-mark dial and clock hands.
+  Word clock          Time written in oversized words.
+  Orbital             Stacked circular progress displays.
+
+Choose an accent, 12/24-hour format, date visibility and optional seconds.
+Design changes update the running clock. Without seconds, a new frame is sent
+once per minute. The app must remain running for the clock to advance.
+
+GENERATIVE ANIMATION
+----------------------
+Select Generative, choose a design, then Start animation. All four designs
+render in native C++ without an embedded browser or additional runtime:
+  Flow Field        Glowing particles following evolving currents.
+  Liquid Waves      Luminous, flowing bands and interference ripples.
+  Star Tunnel       A perspective star flight with glowing trails.
+  Orbital Geometry  Rotating elliptical rings and orbiting points of light.
+
+Change designs during playback; the new scene starts immediately. The selected
+design and other controls are remembered and restored with the last active mode.
+
+Live controls:
+  Palette      Neon, Ocean, Ember, Silver
+  Speed        Slow, Normal, Fast
+  Density      Light, Balanced, Rich (particles or scene complexity)
+  Glow         Fine, Soft, Luminous, Bloom
+  Frame limit  5, 10, 15, 20, 30 FPS
+  Randomize    Reset with a fresh scene seed
+
+Settings apply while running and are saved. Palette changes blend into the
+existing trails. Speed and density changes do not restart playback.
+
+Start with 10 FPS. The status line shows the achieved frame rate. Higher FPS,
+density and glow use more CPU and USB bandwidth. Rendering and USB transfer
+determine the actual frame rate; frames are not queued.
+
+Stop animation holds the final image. Selecting another mode tab does not
+stop playback; applying another mode replaces it. Exit stops the animation
+and leaves its final frame visible.
+
+WINDOW, STARTUP AND SCREENSHOTS
+------------------------------
+X and Alt+F4 hide the app in the notification area. A single click on the tray
+icon restores the window. Exit in the window icon menu or tray menu terminates
+the app and its active worker. The normal Minimize command follows the
+Minimize to the notification area preference.
+
+Options > General includes Start with Windows, Start minimized, Restore the
+last active display state, and automatic reconnection. The startup toggle
+creates/removes a per-user Windows startup entry. Restoring telemetry may
+request administrator permission. Other live modes need Magic to keep running.
+
+Save screenshot writes the most recently transmitted 462 x 1920 frame as PNG
+or JPEG, remembers the chosen folder, and offers to open it after saving.
+
+FILES AND TROUBLESHOOTING
+-------------------------
+NeutronScreenMagic.exe      Main application
+NeutronTelemetryHelper.exe  Telemetry sensor helper
+libusb-1.0.dll              USB runtime
+README.txt                 This combined guide
+THIRD-PARTY-NOTICES.txt     Third-party attribution and full license texts
+settings.ini               Created when settings are saved
+
+If the display cannot be opened, check the MI_00 WinUSB binding, close XYZ
+Nexus, and check the USB connection. If low-level CPU/fan sensors are missing,
+check PawnIO installation and restart telemetry. Hardware support varies.
+
+Source is distributed separately; it is not needed to run the application.
+Version 1.4.2 adds three native designs to the existing Flow Field renderer.
