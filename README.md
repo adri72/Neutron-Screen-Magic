@@ -1,15 +1,15 @@
-# Neutron Screen Magic 1.4.2
+# Neutron Screen Magic
 
 Portable native Windows app for the XYZ Neutron X Pro (462 × 1920).
 
 ## Downloads
 
-Windows packages belong in [GitHub Releases](https://github.com/adri72/Neutron-Screen-Magic/releases). The 1.4.2 sources are current here; uploading the release asset is still pending. No private chat download links are used.
+Download the portable ZIP from [GitHub Releases](https://github.com/adri72/Neutron-Screen-Magic/releases).
 
 
 Portable Windows utility for the XYZ Neutron X Pro USB display (462 x 1920).
-XYZ Nexus is not required. Four modes are available: Wallpaper, Telemetry,
-Clock and Generative. The display retains its last image after the app exits.
+XYZ Nexus is not required. Five modes are available: Wallpaper, Telemetry,
+Clock, Generative and Weather. The display retains its last image after the app exits.
 
 ## Quick Start
 
@@ -72,7 +72,7 @@ Install from the official site, approve its administrator prompt, and restart
 Windows only if requested. Then return to Magic and start telemetry.
 
 WinUSB transfers images to the display; PawnIO enables hardware sensor access.
-Wallpaper, Clock and Generative modes do not need PawnIO or the sensor helper.
+Wallpaper, Clock (without optional sensors), Generative and Weather do not need PawnIO or the sensor helper.
 PawnIO is not bundled. It remains installed when Magic's folder is removed.
 Use the official PawnIO installer or removal instructions to uninstall it.
 Magic does not use WinRing0 or create NeutronTelemetryHelper.sys.
@@ -84,14 +84,35 @@ local snapshot that is removed when it stops. The helper sends no network data.
 ## Clock
 
 Select Clock, choose a design and Apply clock:
-  Monumental digital  Large stacked hours and minutes.
-  Analog instrument   Tick-mark dial and clock hands.
-  Word clock          Time written in oversized words.
-  Orbital             Stacked circular progress displays.
+  Chronograph     Analog instrument dial, large digital time, month calendar,
+                  day-progress bar, ISO week number and day-of-year.
+  Mission Control Large time, second time, system uptime, memory use, day/year
+                  progress and optional CPU/GPU temperatures.
+  Calendar Clock  Large time and date, full month calendar with today marked,
+                  ISO week number, day-of-year and month/year progress.
+  Circles         Three equal-size progress rings, larger values, thicker
+                  strokes and a large two-line date at the top.
 
 Choose an accent, 12/24-hour format, date visibility and optional seconds.
-Design changes update the running clock. Without seconds, a new frame is sent
-once per minute. The app must remain running for the clock to advance.
+Circles shows hours, minutes and seconds. With seconds off, the third ring
+shows the day-of-month and its progress through the current month.
+The date switch controls the top date heading; calendar content remains visible.
+
+Mission Control's second time uses a selectable fixed UTC offset (-12 to +14).
+It is a 24-hour display, labeled with the offset. Fixed offsets do not adjust
+for daylight saving time. Change the offset when needed.
+
+The CPU / GPU sensors switch applies to Mission Control only and is off by
+default. When enabled, it uses the same PawnIO installation and elevated sensor
+helper as Telemetry. Windows requests administrator permission. Missing sensor
+readings display a dash; other clock information continues working. Enable
+PawnIO through Telemetry's Download PawnIO action if it is missing. Switching
+to another clock face, disabling sensors, or stopping the clock closes the helper.
+
+Design and setting changes update the running clock. Mission Control updates
+system information every three seconds. Other clock faces send a frame once
+per minute with seconds hidden, or once per second with seconds visible.
+The app must remain running for any clock to advance.
 
 ## Generative Animation
 
@@ -157,21 +178,71 @@ Version 1.4.2 adds three native designs to the existing Flow Field renderer.
 
 ## Build from source
 
-The Windows application is native C++20. The telemetry helper uses .NET 8 and
+The Windows application is native C++20. The telemetry helper uses .NET 10 and
 LibreHardwareMonitor 0.9.6. Native rendering needs neither PawnIO nor .NET.
 
-On Linux with Bash, supply llvm-mingw (UCRT x64), libusb 1.0.27, LibTomMath
-1.3.0 and stb headers (`stb_image.h`, legacy `stb_image_resize.h`,
-`stb_image_write.h`). Install .NET 8 SDK to publish the telemetry helper.
-Set `LLVM_MINGW_ROOT`, `LIBUSB_ROOT`, `LIBTOMMATH_ROOT` and `STB_ROOT` to their
-extracted directories, or put them under `.deps` as named in
-`scripts/build-windows.sh`. Run `bash scripts/build-windows.sh`.
-The checked-in icon is used directly. Runtime output is `out/Portable`;
-source and license folders are not copied into runtime output. Full third-party
-license texts are consolidated in `THIRD-PARTY-NOTICES.txt`.
+On Linux with Bash, 7-Zip, and the .NET 10 SDK, run:
 
-Renderer checks: `g++ -std=c++17 -O2 src/tests/flow_test.cpp -o flow_test && ./flow_test`.
-They exercise all four designs, deterministic frames, animation, randomization,
-live switching and density/glow bounds. The 1.4.2 Windows executable was
-cross-compiled; display transfer and Windows UI still require hardware testing.
-The telemetry helper binary is unchanged from the preceding build.
+```sh
+bash scripts/fetch-build-deps.sh
+bash scripts/build-windows.sh
+```
+
+The first command fetches pinned native dependencies and checks their SHA-256 hashes. The second builds both executables into `out/Portable`. For an offline build, supply the extracted dependencies through `LLVM_MINGW_ROOT`, `LIBUSB_ROOT`, `LIBTOMMATH_ROOT`, and `STB_ROOT` and use an existing NuGet cache.
+
+Edit the root `VERSION` file to change the product version. The desktop title, Windows version resources, helper assembly metadata and release filename derive from it. Settings, mode transitions, options and telemetry live in separate source files under `src/`. The helper separates process lifetime, sensor identification and Windows performance counters.
+
+Animation checks: `g++ -std=c++17 -O2 src/tests/flow_test.cpp -o flow_test && ./flow_test`.
+
+Clock layout checks: `g++ -std=c++17 -O2 src/tests/clock_test.cpp -o clock_test && ./clock_test`. Covers leap years, ISO week transitions, month lengths, and scene bounds across all faces and display options.
+
+UI updates in 1.4.4: General options includes X minimizes (enabled by default). X follows the existing minimize-to-notification-area preference; disable X minimizes to exit with X. Explicit Exit always quits. Clock accents include Custom: use Color… to open the full Windows color picker, with a spectrum, brightness slider and manual Red/Green/Blue values. The custom color is remembered and updates a running clock.
+
+UI update in 1.4.5: Options opens once, centered over the main window and constrained to its monitor work area. Clicking Options again brings the existing window forward and preserves unsaved edits.
+
+
+WEATHER
+Select Weather (after Generative). Type a city name, optionally followed by
+its country, and click Search. Choose the correct city from the results,
+then click Start weather. Search results show region/country to distinguish
+cities with the same name. No location is selected or detected automatically.
+
+The black dashboard shows the selected city's clock/date, model-based current
+conditions, feels-like temperature, humidity, wind, and today's high/low.
+Next 8 hours shows temperature, condition icons and precipitation probability;
+the 8-day outlook includes today and seven following days. The two forecast
+sections can be hidden independently, including while Weather is running.
+Choose Celsius/Fahrenheit and refresh every 15, 30 or 60 minutes. The clock
+uses the 12/24-hour preference from Clock mode. Wind is displayed in km/h.
+
+Weather uses HTTPS requests to api.open-meteo.com and city searches to
+geocoding-api.open-meteo.com. It sends the search text or selected coordinates;
+it does not request device location access. No API key, PawnIO or elevation
+is needed. Windows proxy settings are used. City, units, refresh interval,
+section switches and the last active mode are remembered beside the app.
+The screen refreshes its clock once a minute; forecasts refresh separately.
+Switching tabs keeps the currently running display mode active. Start weather
+replaces the previous display mode; Stop weather retains its final frame.
+
+The latest successful forecast is saved in weather-cache.json beside the app.
+On a connection failure, the saved forecast for the same coordinates remains
+visible, marked OFFLINE / SAVED with its last successful update time. Expired
+hourly/day entries are omitted rather than presented as future forecasts.
+If no saved forecast exists, an unavailable message is shown. Failed refreshes
+retry after one minute. The cache can be deleted while Magic is closed.
+
+Weather data: https://open-meteo.com/ (CC BY 4.0).
+Location search data: GeoNames via Open-Meteo.
+The free Open-Meteo endpoint is for non-commercial use; commercial deployments
+must arrange a suitable API plan/backend. Service availability and forecasts
+are supplied by Open-Meteo. This build uses its free non-commercial endpoint.
+
+LATER
+Trusted publisher signing for both executables remains planned. This build is
+unsigned. A trusted certificate/signing account is needed before signing.
+
+UI update in 1.4.7: Screenshot is beside Options in the header. Tab captions and the technical footer are removed. Normal status reads Current Mode: Wallpaper / Telemetry / Clock (design) / Generative (animation) / Weather (location). The display is checked at startup and every five seconds; while disconnected, status reads Current Mode: None. Progress and error messages remain available when connected.
+
+UI update in 1.4.8: Telemetry and Weather now use a centered weekday, day/month/year, then time header matching Clock mode. Weather keeps its selected city below the time. The desktop subtitle reads XYZ Neutron X Pro Display Control.
+
+Version 1.4.9 restores the saved mode on ordinary launches as well as at sign-in. A second launch restores the existing window. CPU fan speed requires an explicitly CPU-labelled sensor. Other motherboard fans keep their reported names in Cooling. A helper that exits or stops publishing fresh data produces unavailable readings. Weather uses the forecast city’s time-zone rules for each hourly label.
