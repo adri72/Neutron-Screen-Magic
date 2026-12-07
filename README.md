@@ -1,265 +1,134 @@
 # Neutron Screen Magic
 
-Portable native Windows app for the XYZ Neutron X Pro Display.
+Control the **XYZ Neutron X Pro** case display (462 × 1920) from Windows. Choose a wallpaper, monitor your PC, display a clock, run an animation or check the weather. Magic connects directly over USB and works without XYZ Nexus.
 
-## Downloads
-
-Download the portable ZIP from [GitHub Releases](https://github.com/adri72/Neutron-Screen-Magic/releases).
-
-
-Portable Windows utility for the XYZ Neutron X Pro USB display (462 x 1920).
-XYZ Nexus Software is not required. Five modes are available: Wallpaper, Telemetry,
-Clock, Generative and Weather. The display retains its last image after the app exits.
+**[Download the latest portable ZIP](https://github.com/adri72/Neutron-Screen-Magic/releases/latest)** · [Installation](#installation) · [Screenshots](#screenshots) · [Troubleshooting](#troubleshooting)
 
 <p align="center">
   <a href="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%203-1.jpg"><img src="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%203-1.jpg" width="480" alt="XYZ Neutron X Pro case with the Chronograph clock on its front display"></a>
 </p>
 
-## Quick Start
+## Installation
 
-1. Extract the complete ZIP to a writable folder.
-2. Exit XYZ Nexus if it is installed and running.
-3. Run NeutronScreenMagic.exe.
-4. Select a mode and use its main action button.
+### 1. Run the portable app
 
-Updating: Exit Neutron Screen Magic and extract the new ZIP into the existing application folder. Your preferences will be preserved automatically. If moving to a different folder, copy settings.ini to retain your preferences.
+1. Download the ZIP ending in `-Portable.zip` from [GitHub Releases](https://github.com/adri72/Neutron-Screen-Magic/releases/latest). Extract it into a folder where you can save files.
+2. If XYZ Nexus is running, exit it from the Windows notification area so it releases the display.
+3. Run `NeutronScreenMagic.exe`. Open **Clock** and select **Apply clock** to test the connection.
+
+Keep the extracted files together. Magic includes `libusb-1.0.dll` for USB communication and a self-contained sensor helper. You can run the app without installing .NET separately.
+
+### 2. Set up the USB driver if the screen doesn't update
+
+**If the clock appears, skip this step.** If the screen still shows the old image, check the USB connection first.
+
+Magic uses Microsoft's **WinUSB** driver to send images to the display. Windows includes WinUSB. [Zadig](https://zadig.akeo.ie/) lets you assign it to the correct USB interface.
+
+1. Exit Magic. Download Zadig and run it as administrator.
+2. Choose **Options → List All Devices**.
+3. Select **HL-VMAX-USB-Device (Interface 0)**. Confirm that the USB ID is `33C3 0E02` and the interface is `00` (`MI_00`).
+4. If the current driver is already **WinUSB**, close Zadig. Otherwise, select **WinUSB** as the target and click **Install Driver** or **Replace Driver**.
+5. Reopen Magic and select **Apply clock** again. You can delete Zadig after setup.
+
+> [!IMPORTANT]
+> Change only **Interface 0**. If the device name, USB ID or interface differs, stop before installing. Leave **Interface 1** (the serial port) and all other devices untouched.
+
+### 3. Enable hardware sensors (optional)
+
+Skip this step unless you want **Telemetry** or CPU/GPU temperatures on the **Mission Control** clock.
+
+1. Open **Telemetry**. If the button says **Start telemetry**, PawnIO is already installed.
+2. If it says **Download PawnIO**, select it to open the [official PawnIO site](https://pawnio.eu/). Download and run the installer. Restart Windows if prompted.
+3. Return to **Telemetry**, select **Start telemetry** and approve the Windows administrator prompt for `NeutronTelemetryHelper.exe`.
+
+**PawnIO** is a separate Windows driver that gives the sensor helper access to hardware readings such as CPU temperature and motherboard fan speed. The helper includes **LibreHardwareMonitor**, the library that reads those sensors. The helper runs locally and requires administrator permission each time it starts.
+
+PawnIO stays installed if you delete Magic's folder. To remove it, follow the instructions on the PawnIO site.
+
+### Updating
+
+Exit Magic using **Exit** in the tray menu, then extract the new portable ZIP into the existing folder. Your preferences stay in `settings.ini`. If you move Magic to a different folder, copy that file too.
 
 ## Screenshots
 
-Select an image to view it at full size.
-
-### Display modes
+Select either image to open it at full size.
 
 <a href="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%201-1.jpg"><img src="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%201-1.jpg" width="900" alt="Telemetry, Clock, Weather, Generative and Wallpaper displayed side by side"></a>
 
 *From left to right, Telemetry, Clock, Weather, Generative and Wallpaper with the clock overlay.*
 
-### Desktop controls
-
 <a href="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%202-1.jpg"><img src="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%202-1.jpg" width="900" alt="Windows app showing the Wallpaper, Telemetry, Clock and Generative tabs"></a>
 
-*Choose an image, toggle sensor cards, customize a clock face or adjust animation settings.*
+*Desktop controls for Wallpaper, Telemetry, Clock and Generative.*
 
-## One-Time Display Driver Setup
+## Display modes
 
-Neutron Screen Magic communicates directly with the XYZ Neutron X Pro display using Microsoft's WinUSB driver. Windows includes this driver, but you may need to associate it with the display using a free utility called Zadig.
+You can browse tabs while the current mode keeps running. Use the **Apply** or **Start** button to switch the display. **Current Mode** shows what's on the screen. When you exit Magic, the last image stays visible and live updates stop.
 
-If Neutron Screen Magic already works with your display, you can skip this section.
-1. Download Zadig and run it as Administrator.
-2. Select Options → List All Devices.
-3. Select HL-VMAX-USB-Device (Interface 0) from the device dropdown.
-4. Confirm that the USB ID reads 33C3 0E02.
-5. Select WinUSB as the target driver.
-6. Click Install Driver or Replace Driver and wait for completion.
-7. Launch Neutron Screen Magic.
-   
-Important: Only change the driver for Interface 0. Leave Interface 1 (USB serial/COM port) and all other USB devices untouched.
+### Wallpaper
 
-You can delete Zadig once the installation is complete.
+Select **Browse**, choose an image and click **Apply wallpaper**. **Fill** crops the edges to cover the screen. **Fit** keeps the whole image visible with black bars as needed. **Center** places the image in the middle. **Stretch** scales it to the panel dimensions.
 
-## Wallpaper
+Enable **Show clock and date** to overlay the time. **Auto text color** chooses white or black based on the image behind the text. The **Clock** tab controls the time format, seconds and date visibility.
 
-Choose an image, a layout, and Apply wallpaper:
-  Fill     Preserve proportions and crop excess edges.
-  Fit      Preserve the complete image with black bars if required.
-  Center   Keep native image dimensions and center it.
-  Stretch  Scale to the full panel dimensions.
+### Telemetry
 
-Auto text color samples the image behind the text. White and
-Black overrides are available, with a contrasting shadow for readability.
-The overlay uses the time format, date visibility and seconds settings from
-Clock mode. Enable the overlay and select Apply wallpaper to start it.
+Select **Start telemetry** and toggle the cards you want to see. Changes appear immediately. The dashboard shows CPU and GPU readings, memory use, disk activity, network speeds and cooling fans.
 
-## Telemetry
+In **Options → Telemetry**, set the refresh interval (1–30 seconds), how often fan pages rotate (3–60 seconds) and whether to show fans at 0 RPM. Cooling shows up to four fans per page. A dash means the reading is unavailable.
 
-Select Telemetry, then Start telemetry. The black dashboard shows available
-CPU/GPU temperature, load, fan speed and power; memory; disk activity; network
-rates; and additional cooling fans. Individual card switches update the live
-display and are remembered. Fan readings already shown in CPU/GPU cards are
-excluded from Cooling. Cooling fits up to four fans per rotating page.
+### Clock
 
-Options > Telemetry controls the refresh interval (1-30 seconds), cooling page
-duration (3-60 seconds), and whether fans reporting 0 RPM are shown. A dash
-means a reading is unavailable. Sensors depend on hardware and library support.
+Choose a face and select **Apply clock**. Customize the accent color, 12- or 24-hour format, date and seconds. Choose **Custom** to pick a color or enter RGB values.
 
-Telemetry uses NeutronTelemetryHelper.exe with LibreHardwareMonitor 0.9.6.
-Low-level CPU and motherboard sensors require the independently installed
-PawnIO driver. If missing, Download PawnIO opens https://pawnio.eu/.
-Install from the official site, approve its administrator prompt, and restart
-Windows only if requested. Then return to Magic and start telemetry.
+| Face | What it shows |
+| --- | --- |
+| Chronograph | Analog dial, digital time, monthly calendar, day progress and ISO week number |
+| Mission Control | Local and secondary time, system uptime, memory use and optional CPU/GPU temperatures |
+| Calendar Clock | Large time and date, monthly calendar, week number and progress through the month and year |
+| Circles | Rings for hours, minutes and seconds. Hide seconds to show the day of the month in the third ring. |
 
-WinUSB transfers images to the display; PawnIO enables hardware sensor access.
-Wallpaper, Clock (without optional sensors), Generative and Weather do not need PawnIO or the sensor helper.
-PawnIO is not bundled. It remains installed when Magic's folder is removed.
-Use the official PawnIO installer or removal instructions to uninstall it.
-Magic does not use WinRing0 or create NeutronTelemetryHelper.sys.
+Mission Control uses a fixed UTC offset for the second clock. Adjust it manually when daylight saving time changes.
 
-Pause telemetry holds the final dashboard frame. Resume continues the sensor
-session. Telemetry requests administrator permission and writes a temporary
-local snapshot that is removed when it stops. The helper sends no network data.
+### Generative
 
-## Clock
+Choose **Flow Field**, **Liquid Waves**, **Star Tunnel** or **Orbital Geometry** and select **Start animation**. Adjust the palette, speed, density, glow and frame limit during playback. **Randomize** starts a new variation.
 
-Select Clock, choose a design and Apply clock:
-  Chronograph     Analog instrument dial, large digital time, month calendar,
-                  day-progress bar, ISO week number and day-of-year.
-  Mission Control Large time, second time, system uptime, memory use, day/year
-                  progress and optional CPU/GPU temperatures.
-  Calendar Clock  Large time and date, full month calendar with today marked,
-                  ISO week number, day-of-year and month/year progress.
-  Circles         Three equal-size progress rings, larger values, thicker
-                  strokes and a large two-line date at the top.
+Start at 10 FPS. Higher frame limits can increase CPU use and USB traffic.
 
-Choose an accent, 12/24-hour format, date visibility and optional seconds.
-Circles shows hours, minutes and seconds. With seconds off, the third ring
-shows the day-of-month and its progress through the current month.
-The date switch controls the top date heading; calendar content remains visible.
+### Weather
 
-Mission Control's second time uses a selectable fixed UTC offset (-12 to +14).
-It is a 24-hour display, labeled with the offset. Fixed offsets do not adjust
-for daylight saving time. Change the offset when needed.
+Enter a city, select **Search**, choose the matching location and click **Start weather**. The display shows the city's local time and current conditions. You can toggle the next eight hours and eight-day outlook independently, choose °C or °F and refresh every 15, 30 or 60 minutes.
 
-The CPU / GPU sensors switch applies to Mission Control only and is off by
-default. When enabled, it uses the same PawnIO installation and elevated sensor
-helper as Telemetry. Windows requests administrator permission. Missing sensor
-readings display a dash; other clock information continues working. Enable
-PawnIO through Telemetry's Download PawnIO action if it is missing. Switching
-to another clock face, disabling sensors, or stopping the clock closes the helper.
+Weather sends your search text and selected coordinates to Open-Meteo. It requires internet access for new forecasts. If a refresh fails, **OFFLINE / SAVED** identifies the last forecast saved for that location in `weather-cache.json`.
 
-Design and setting changes update the running clock. Mission Control updates
-system information every three seconds. Other clock faces send a frame once
-per minute with seconds hidden, or once per second with seconds visible.
-The app must remain running for any clock to advance.
+Forecasts by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Location data by GeoNames via Open-Meteo. The free endpoint is for non-commercial use.
 
-## Generative Animation
+## Window and startup
 
-Select Generative, choose a design, then Start animation. All four designs
-render in native C++ without an embedded browser or additional runtime:
-  Flow Field        Glowing particles following evolving currents.
-  Liquid Waves      Luminous, flowing bands and interference ripples.
-  Star Tunnel       A perspective star flight with glowing trails.
-  Orbital Geometry  Rotating elliptical rings and orbiting points of light.
+- **Minimize and exit.** By default, **X** minimizes Magic to the notification area. Click the tray icon once to restore it. Choose **Exit** from the tray or window icon menu to quit.
+- **Options → General** controls what **X** and Minimize do, startup with Windows, automatic reconnection and restoration of the last active mode.
+- **Screenshot** saves the last frame successfully sent to the display as a PNG or JPEG.
 
-Change designs during playback; the new scene starts immediately. The selected
-design and other controls are remembered and restored with the last active mode.
+## Troubleshooting
 
-Live controls:
-  Palette      Neon, Ocean, Ember, Silver
-  Speed        Slow, Normal, Fast
-  Density      Light, Balanced, Rich (particles or scene complexity)
-  Glow         Fine, Soft, Luminous, Bloom
-  Frame limit  5, 10, 15, 20, 30 FPS
-  Randomize    Reset with a fresh scene seed
-
-Settings apply while running and are saved. Palette changes blend into the
-existing trails. Speed and density changes do not restart playback.
-
-Start with 10 FPS. The status line shows the achieved frame rate. Higher FPS,
-density and glow use more CPU and USB bandwidth. Rendering and USB transfer
-determine the actual frame rate; frames are not queued.
-
-Stop animation holds the final image. Selecting another mode tab does not
-stop playback; applying another mode replaces it. Exit stops the animation
-and leaves its final frame visible.
-
-## Window, Startup And Screenshots
-
-X and Alt+F4 hide the app in the notification area. A single click on the tray
-icon restores the window. Exit in the window icon menu or tray menu terminates
-the app and its active worker. The normal Minimize command follows the
-Minimize to the notification area preference.
-
-Options > General includes Start with Windows, Start minimized, Restore the
-last active display state, and automatic reconnection. The startup toggle
-creates/removes a per-user Windows startup entry. Restoring telemetry may
-request administrator permission. Other live modes need Magic to keep running.
-
-Save screenshot writes the most recently transmitted 462 x 1920 frame as PNG
-or JPEG, remembers the chosen folder, and offers to open it after saving.
-
-## Files And Troubleshooting
-
-NeutronScreenMagic.exe      Main application
-NeutronTelemetryHelper.exe  Telemetry sensor helper
-libusb-1.0.dll              USB runtime
-README.txt                 This combined guide
-THIRD-PARTY-NOTICES.txt     Third-party attribution and full license texts
-settings.ini               Created when settings are saved
-
-If the display cannot be opened, check the MI_00 WinUSB binding, close XYZ
-Nexus, and check the USB connection. If low-level CPU/fan sensors are missing,
-check PawnIO installation and restart telemetry. Hardware support varies.
-
-Source is distributed separately; it is not needed to run the application.
-Version 1.4.2 adds three native designs to the existing Flow Field renderer.
+| Symptom | What to check |
+| --- | --- |
+| **Current Mode** shows **None** | Check the display's USB connection. If Windows detects the display but Magic cannot open it, close XYZ Nexus and check the [USB driver](#2-set-up-the-usb-driver-if-the-screen-doesnt-update). |
+| Windows cannot find `libusb-1.0.dll` | Extract the complete portable ZIP again. Keep the DLL beside `NeutronScreenMagic.exe`. |
+| Sensor readings are missing | Check the [sensor setup](#3-enable-hardware-sensors-optional), restart telemetry and approve the helper prompt. Available readings vary by hardware. |
+| CPU fan shows a dash | Check **Cooling**. Magic keeps generic names like **Fan #1** there unless the motherboard identifies a CPU fan. |
+| The clock or forecast stopped updating | Keep Magic running in the notification area. Check the internet connection for weather updates. |
 
 ## Build from source
 
-The Windows application is native C++20. The telemetry helper uses .NET 10 and
-LibreHardwareMonitor 0.9.6. Native rendering needs neither PawnIO nor .NET.
-
-On Linux with Bash, 7-Zip, and the .NET 10 SDK, run:
+Use Linux with Bash, curl, tar, xz, 7-Zip (`7z`) and the .NET 10 SDK. From the repository root, run the following commands.
 
 ```sh
 bash scripts/fetch-build-deps.sh
 bash scripts/build-windows.sh
 ```
 
-The first command fetches pinned native dependencies and checks their SHA-256 hashes. The second builds both executables into `out/Portable`. For an offline build, supply the extracted dependencies through `LLVM_MINGW_ROOT`, `LIBUSB_ROOT`, `LIBTOMMATH_ROOT`, and `STB_ROOT` and use an existing NuGet cache.
+The first script downloads the native dependencies and verifies their SHA-256 checksums. The second cross-compiles the C++20 Windows app and publishes the self-contained C# helper into `out/Portable/`.
 
-Edit the root `VERSION` file to change the product version. The desktop title, Windows version resources, helper assembly metadata and release filename derive from it. Settings, mode transitions, options and telemetry live in separate source files under `src/`. The helper separates process lifetime, sensor identification and Windows performance counters.
-
-Animation checks: `g++ -std=c++17 -O2 src/tests/flow_test.cpp -o flow_test && ./flow_test`.
-
-Clock layout checks: `g++ -std=c++17 -O2 src/tests/clock_test.cpp -o clock_test && ./clock_test`. Covers leap years, ISO week transitions, month lengths, and scene bounds across all faces and display options.
-
-UI updates in 1.4.4: General options includes X minimizes (enabled by default). X follows the existing minimize-to-notification-area preference; disable X minimizes to exit with X. Explicit Exit always quits. Clock accents include Custom: use Color… to open the full Windows color picker, with a spectrum, brightness slider and manual Red/Green/Blue values. The custom color is remembered and updates a running clock.
-
-UI update in 1.4.5: Options opens once, centered over the main window and constrained to its monitor work area. Clicking Options again brings the existing window forward and preserves unsaved edits.
-
-
-WEATHER
-Select Weather (after Generative). Type a city name, optionally followed by
-its country, and click Search. Choose the correct city from the results,
-then click Start weather. Search results show region/country to distinguish
-cities with the same name. No location is selected or detected automatically.
-
-The black dashboard shows the selected city's clock/date, model-based current
-conditions, feels-like temperature, humidity, wind, and today's high/low.
-Next 8 hours shows temperature, condition icons and precipitation probability;
-the 8-day outlook includes today and seven following days. The two forecast
-sections can be hidden independently, including while Weather is running.
-Choose Celsius/Fahrenheit and refresh every 15, 30 or 60 minutes. The clock
-uses the 12/24-hour preference from Clock mode. Wind is displayed in km/h.
-
-Weather uses HTTPS requests to api.open-meteo.com and city searches to
-geocoding-api.open-meteo.com. It sends the search text or selected coordinates;
-it does not request device location access. No API key, PawnIO or elevation
-is needed. Windows proxy settings are used. City, units, refresh interval,
-section switches and the last active mode are remembered beside the app.
-The screen refreshes its clock once a minute; forecasts refresh separately.
-Switching tabs keeps the currently running display mode active. Start weather
-replaces the previous display mode; Stop weather retains its final frame.
-
-The latest successful forecast is saved in weather-cache.json beside the app.
-On a connection failure, the saved forecast for the same coordinates remains
-visible, marked OFFLINE / SAVED with its last successful update time. Expired
-hourly/day entries are omitted rather than presented as future forecasts.
-If no saved forecast exists, an unavailable message is shown. Failed refreshes
-retry after one minute. The cache can be deleted while Magic is closed.
-
-Weather data: https://open-meteo.com/ (CC BY 4.0).
-Location search data: GeoNames via Open-Meteo.
-The free Open-Meteo endpoint is for non-commercial use; commercial deployments
-must arrange a suitable API plan/backend. Service availability and forecasts
-are supplied by Open-Meteo. This build uses its free non-commercial endpoint.
-
-LATER
-Trusted publisher signing for both executables remains planned. This build is
-unsigned. A trusted certificate/signing account is needed before signing.
-
-UI update in 1.4.7: Screenshot is beside Options in the header. Tab captions and the technical footer are removed. Normal status reads Current Mode: Wallpaper / Telemetry / Clock (design) / Generative (animation) / Weather (location). The display is checked at startup and every five seconds; while disconnected, status reads Current Mode: None. Progress and error messages remain available when connected.
-
-UI update in 1.4.8: Telemetry and Weather now use a centered weekday, day/month/year, then time header matching Clock mode. Weather keeps its selected city below the time. The desktop subtitle reads XYZ Neutron X Pro Display Control.
-
-Version 1.4.9 restores the saved mode on ordinary launches as well as at sign-in. A second launch restores the existing window. CPU fan speed requires an explicitly CPU-labelled sensor. Other motherboard fans keep their reported names in Cooling. A helper that exits or stops publishing fresh data produces unavailable readings. Weather uses the forecast city’s time-zone rules for each hourly label.
+Both executables use the root [VERSION](VERSION) file. The [release workflow](.github/workflows/release.yml) runs the renderer and Windows checks, then packages and publishes the ZIP.
