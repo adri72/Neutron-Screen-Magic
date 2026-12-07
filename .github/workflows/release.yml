@@ -67,4 +67,5 @@ jobs:
           version=$(cat VERSION)
           zip="NeutronScreenMagic-$version-Portable.zip"
           (cd out/Portable && zip -q "../../$zip" *.exe *.dll *.txt)
+          unzip -p "$zip" README.txt | cmp README.txt -
           gh release create "v$version" "$zip" --target "$GITHUB_SHA" --title "Neutron Screen Magic $version" --generate-notes
