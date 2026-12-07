@@ -11,6 +11,10 @@ Portable Windows utility for the XYZ Neutron X Pro USB display (462 x 1920).
 XYZ Nexus is not required. Five modes are available: Wallpaper, Telemetry,
 Clock, Generative and Weather. The display retains its last image after the app exits.
 
+<p align="center">
+  <a href="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%203-1.jpg"><img src="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%203-1.jpg" width="480" alt="XYZ Neutron X Pro case with the Chronograph clock on its front display"></a>
+</p>
+
 ## Quick Start
 
 1. Extract the complete ZIP to a writable folder.
@@ -20,6 +24,22 @@ Clock, Generative and Weather. The display retains its last image after the app 
 
 To retain preferences when updating, exit the old app and copy settings.ini
 from its folder into this one. Preferences are stored beside the executable.
+
+## Screenshots
+
+Select an image to view it at full size.
+
+### Display modes
+
+<a href="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%201-1.jpg"><img src="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%201-1.jpg" width="900" alt="Telemetry, Clock, Weather, Generative and Wallpaper displayed side by side"></a>
+
+*From left to right, Telemetry, Clock, Weather, Generative and Wallpaper with the clock overlay.*
+
+### Desktop controls
+
+<a href="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%202-1.jpg"><img src="readme_images/Neutron%20Screen%20Magic%20Screenshots%20-%202-1.jpg" width="900" alt="Windows app showing the Wallpaper, Telemetry, Clock and Generative tabs"></a>
+
+*Choose an image, toggle sensor cards, customize a clock face or adjust animation settings.*
 
 ## One-Time Display Driver Setup
 
