@@ -1,6 +1,6 @@
 # Neutron Screen Magic
 
-Portable native Windows app for the XYZ Neutron X Pro (462 × 1920).
+Portable native Windows app for the XYZ Neutron X Pro Display.
 
 ## Downloads
 
@@ -8,7 +8,7 @@ Download the portable ZIP from [GitHub Releases](https://github.com/adri72/Neutr
 
 
 Portable Windows utility for the XYZ Neutron X Pro USB display (462 x 1920).
-XYZ Nexus is not required. Five modes are available: Wallpaper, Telemetry,
+XYZ Nexus Software is not required. Five modes are available: Wallpaper, Telemetry,
 Clock, Generative and Weather. The display retains its last image after the app exits.
 
 <p align="center">
@@ -22,8 +22,7 @@ Clock, Generative and Weather. The display retains its last image after the app 
 3. Run NeutronScreenMagic.exe.
 4. Select a mode and use its main action button.
 
-To retain preferences when updating, exit the old app and copy settings.ini
-from its folder into this one. Preferences are stored beside the executable.
+Updating: Exit Neutron Screen Magic and extract the new ZIP into the existing application folder. Your preferences will be preserved automatically. If moving to a different folder, copy settings.ini to retain your preferences.
 
 ## Screenshots
 
@@ -43,17 +42,20 @@ Select an image to view it at full size.
 
 ## One-Time Display Driver Setup
 
-The image-transfer interface must use Microsoft's WinUSB driver. If it already
-works with Magic, no driver change is needed.
+Neutron Screen Magic communicates directly with the XYZ Neutron X Pro display using Microsoft's WinUSB driver. Windows includes this driver, but you may need to associate it with the display using a free utility called Zadig.
 
-1. Download Zadig from https://zadig.akeo.ie/ and run it as Administrator.
-2. Select Options > List All Devices.
-3. Select HL-VMAX-USB-Device (Interface 0).
-4. Verify VID 33C3, PID 0E02, interface 00 (MI_00), and target driver WinUSB.
-5. Select Install Driver or Replace Driver, then reopen Magic.
+If Neutron Screen Magic already works with your display, you can skip this section.
+1. Download Zadig and run it as Administrator.
+2. Select Options → List All Devices.
+3. Select HL-VMAX-USB-Device (Interface 0) from the device dropdown.
+4. Confirm that the USB ID reads 33C3 0E02.
+5. Select WinUSB as the target driver.
+6. Click Install Driver or Replace Driver and wait for completion.
+7. Launch Neutron Screen Magic.
+   
+Important: Only change the driver for Interface 0. Leave Interface 1 (USB serial/COM port) and all other USB devices untouched.
 
-Leave Interface 1 / MI_01 (USB serial / COM port) unchanged. Do not change
-drivers for other devices. Keep libusb-1.0.dll beside NeutronScreenMagic.exe.
+You can delete Zadig once the installation is complete.
 
 ## Wallpaper
 
@@ -63,15 +65,10 @@ Choose an image, a layout, and Apply wallpaper:
   Center   Keep native image dimensions and center it.
   Stretch  Scale to the full panel dimensions.
 
-Enable Show clock and date to overlay the time at the same position as the
-telemetry clock. Auto text color samples the image behind the text. White and
+Auto text color samples the image behind the text. White and
 Black overrides are available, with a contrasting shadow for readability.
 The overlay uses the time format, date visibility and seconds settings from
 Clock mode. Enable the overlay and select Apply wallpaper to start it.
-
-Static wallpapers can remain on the panel after Exit. The clock overlay needs
-Magic to stay running; exiting leaves the last displayed time on screen.
-Exit after applying applies to static wallpapers, not live wallpaper clocks.
 
 ## Telemetry
 
