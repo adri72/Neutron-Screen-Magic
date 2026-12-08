@@ -36,15 +36,6 @@ std::vector<uint8_t> composeClockFrame(const std::vector<uint8_t> &wallpaper, in
   }
   SYSTEMTIME t{};
   GetLocalTime(&t);
-  wchar_t date[128]{}, time[64]{}, hour[16]{}, minute[16]{};
-  GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &t, nullptr, date, 128);
-  int hr = g_clock24 ? t.wHour : (t.wHour % 12 ? t.wHour % 12 : 12);
-  swprintf_s(hour, L"%02d", hr);
-  swprintf_s(minute, L"%02d", t.wMinute);
-  swprintf_s(time, g_clockSeconds ? L"%02d:%02d:%02d" : L"%02d:%02d", hr, t.wMinute, t.wSecond);
-  std::wstring timeText = time;
-  if (!g_clock24)
-    timeText += t.wHour < 12 ? L" AM" : L" PM";
   const COLORREF accents[] = {RGB(72, 132, 255), RGB(255, 64, 137), RGB(255, 171, 64),
                               RGB(76, 220, 180)};
   COLORREF accent = g_clockAccent == 4 ? g_clockCustomColor.load()
@@ -78,9 +69,11 @@ std::vector<uint8_t> composeClockFrame(const std::vector<uint8_t> &wallpaper, in
     DeleteObject(f);
   };
   if (overlay) {
+    auto timeText =
+        display_locale::timeText(t.wHour, t.wMinute, g_timeMode, g_clockSeconds ? t.wSecond : -1);
     text(timeText, 82, 176, g_clockSeconds ? 58 : 72, fg);
     if (g_clockDate)
-      text(date, 172, 222, 23, fg, FW_NORMAL);
+      text(display_locale::Date{t.wYear, t.wMonth, t.wDay}.full(), 172, 222, 23, fg, FW_NORMAL);
   } else {
     neutron_clock::Snapshot snap;
     snap.year = t.wYear;
@@ -107,7 +100,7 @@ std::vector<uint8_t> composeClockFrame(const std::vector<uint8_t> &wallpaper, in
     neutron_clock::Config config;
     config.design = design;
     config.accent = (GetRValue(accent) << 16) | (GetGValue(accent) << 8) | GetBValue(accent);
-    config.format24 = g_clock24;
+    config.timeMode = g_timeMode;
     config.seconds = g_clockSeconds;
     config.date = g_clockDate;
     config.sensors = g_clockSensors;

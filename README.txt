@@ -121,8 +121,10 @@ unavailable.
 Clock
 -----
 
-Choose a face and select Apply clock. Customize the accent color, 12- or 24-hour
-format, date and seconds. Choose Custom to pick a color or enter RGB values.
+Choose a face and select Apply clock. Dates and times follow your Windows regional
+settings. To change the time format for all modes, switch Windows default to
+12-hour clock or 24-hour clock. You can also show the date and seconds.
+Choose Custom to pick a color or enter RGB values.
 
 Chronograph
     Analog dial, digital time, monthly calendar, day progress and ISO week

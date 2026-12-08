@@ -20,7 +20,8 @@ void loadSettings() {
   g_lastActiveState = std::clamp(
       (int)GetPrivateProfileIntW(L"Options", L"LastActiveState", 0, g_settingsPath.c_str()), 0, 5);
   g_wallpaperClock = readBool(L"WallpaperClock", false);
-  g_clock24 = readBool(L"Clock24", false);
+  g_timeMode = std::clamp(
+      (int)GetPrivateProfileIntW(L"Options", L"TimeMode", 0, g_settingsPath.c_str()), 0, 2);
   g_clockSeconds = readBool(L"ClockSeconds", false);
   g_clockDate = readBool(L"ClockDate", true);
   g_clockSensors = readBool(L"ClockSensors", false);
@@ -91,7 +92,8 @@ void saveSettings() {
   auto zone = std::to_wstring(g_clockZone);
   WritePrivateProfileStringW(L"Clock", L"ZoneOffset", zone.c_str(), g_settingsPath.c_str());
   writeBool(L"WallpaperClock", g_wallpaperClock);
-  writeBool(L"Clock24", g_clock24);
+  WritePrivateProfileStringW(L"Options", L"TimeMode", std::to_wstring(g_timeMode.load()).c_str(),
+                             g_settingsPath.c_str());
   writeBool(L"ClockSeconds", g_clockSeconds);
   writeBool(L"ClockDate", g_clockDate);
   auto design = std::to_wstring(g_clockDesign), accent = std::to_wstring(g_clockAccent),

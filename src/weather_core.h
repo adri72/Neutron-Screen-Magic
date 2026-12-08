@@ -119,16 +119,13 @@ inline std::tm local(long long epoch, int offset) {
   std::time_t t = (std::time_t)(epoch + offset);
   return *std::gmtime(&t);
 }
-inline std::wstring clock(long long epoch, int offset, bool format24) {
+inline std::wstring clock(long long epoch, int offset, int timeMode) {
   auto t = local(epoch, offset);
-  int h = format24 ? t.tm_hour : (t.tm_hour % 12 ? t.tm_hour % 12 : 12);
-  wchar_t b[32];
-  swprintf(b, 32, format24 ? L"%02d:%02d" : L"%d:%02d", h, t.tm_min);
-  return std::wstring(b) + (format24 ? L"" : t.tm_hour < 12 ? L" AM" : L" PM");
+  return display_locale::timeText(t.tm_hour, t.tm_min, timeMode);
 }
 inline neutron_clock::Scene layout(const Forecast &f, const std::wstring &city, long long now,
                                    long long fetched, bool fahrenheit, bool hourly, bool daily,
-                                   bool format24, bool offline) {
+                                   int timeMode, bool offline) {
   using namespace neutron_clock;
   Scene out;
   unsigned accent = 0x66c8ff;
@@ -201,21 +198,12 @@ inline neutron_clock::Scene layout(const Forecast &f, const std::wstring &city, 
     }
   };
   auto today = local(now, cityOffset(f.zone, now, f.offset));
-  const wchar_t *weekdays[] = {L"Sunday",   L"Monday", L"Tuesday", L"Wednesday",
-                               L"Thursday", L"Friday", L"Saturday"};
-  const wchar_t *months[] = {L"January",   L"February", L"March",    L"April",
-                             L"May",       L"June",     L"July",     L"August",
-                             L"September", L"October",  L"November", L"December"};
-  std::wstring dayName = weekdays[today.tm_wday], dateLine = std::to_wstring(today.tm_mday) + L" " +
-                                                             months[today.tm_mon] + L" " +
-                                                             std::to_wstring(today.tm_year + 1900);
-  std::transform(dayName.begin(), dayName.end(), dayName.begin(),
-                 [](wchar_t c) { return std::towupper(c); });
-  std::transform(dateLine.begin(), dateLine.end(), dateLine.begin(),
-                 [](wchar_t c) { return std::towupper(c); });
+  display_locale::Date current{today.tm_year + 1900, today.tm_mon + 1, today.tm_mday};
+  auto dayName = current.weekday();
+  auto dateLine = current.line();
   text(dayName, 24, 34, 414, 56, 38, accent);
   text(dateLine, 24, 94, 414, 58, 34);
-  text(clock(now, cityOffset(f.zone, now, f.offset), format24), 24, 154, 414, 86, 70);
+  text(clock(now, cityOffset(f.zone, now, f.offset), timeMode), 24, 154, 414, 86, 70);
   text(city, 24, 244, 414, 36, 28, accent);
   int currentHeight = hourly && daily ? 350 : hourly || daily ? 540 : 1500;
   box(20, 285, 422, currentHeight, 0x10141c);
@@ -242,7 +230,7 @@ inline neutron_clock::Scene layout(const Forecast &f, const std::wstring &city, 
         continue;
       }
       const auto &p = hours[i];
-      text(clock(p.time, cityOffset(f.zone, p.time, f.offset), format24), x + 5, top + 3, 90, 26,
+      text(clock(p.time, cityOffset(f.zone, p.time, f.offset), timeMode), x + 5, top + 3, 90, 26,
            21);
       icon(x + 7, top + 28, .62f, p.code, p.day);
       text(value(p.temperature, L"°", fahrenheit), x + 92, top + 1, 101, 41, 32);
@@ -265,8 +253,9 @@ inline neutron_clock::Scene layout(const Forecast &f, const std::wstring &city, 
       line(24, top + row - 1, 438, top + row - 1, 1, track);
       text((day.tm_year == today.tm_year && day.tm_yday == today.tm_yday)
                ? L"Today"
-               : std::wstring(weekdays[day.tm_wday]).substr(0, 3) + L" " +
-                     std::to_wstring(day.tm_mday),
+               : display_locale::Date{day.tm_year + 1900, day.tm_mon + 1, day.tm_mday}.weekday(
+                     true) +
+                     L" " + std::to_wstring(day.tm_mday),
            24, top + 4, 100, row - 8, 23);
       icon(130, top + (row - 52) / 2, .8f, p.code, true);
       text(value(p.low, L"°", fahrenheit) + L" / " + value(p.high, L"°", fahrenheit), 200, top + 2,
@@ -276,7 +265,7 @@ inline neutron_clock::Scene layout(const Forecast &f, const std::wstring &city, 
   }
   bool stale = offline || now - fetched > 3600;
   text((stale ? L"OFFLINE / SAVED • " : L"Updated ") +
-           clock(fetched, cityOffset(f.zone, fetched, f.offset), true),
+           clock(fetched, cityOffset(f.zone, fetched, f.offset), timeMode),
        24, 1845, 414, 28, 18, stale ? 0xffbf56 : muted);
   text(L"Weather: Open-Meteo.com • CC BY 4.0", 24, 1881, 414, 24, 16, muted);
   return out;

@@ -1,4 +1,5 @@
 #pragma once
+#include "display_locale.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -55,7 +56,8 @@ struct Snapshot {
 struct Config {
   int design = 0;
   unsigned accent = 0xffab40;
-  bool format24 = false, seconds = false, date = true, sensors = false;
+  int timeMode = display_locale::System;
+  bool seconds = false, date = true, sensors = false;
   int zoneOffset = 0;
 };
 inline Scene layout(const Snapshot &t, const Config &s) {
@@ -83,26 +85,23 @@ inline Scene layout(const Snapshot &t, const Config &s) {
     box(30, y + 48, 402 * std::clamp(v, 0., 1.), 12, ac);
   };
   auto sep = [&](int y) { line(30, y, 432, y, 1, track); };
-  const wchar_t *months[] = {L"JANUARY",   L"FEBRUARY", L"MARCH",    L"APRIL",
-                             L"MAY",       L"JUNE",     L"JULY",     L"AUGUST",
-                             L"SEPTEMBER", L"OCTOBER",  L"NOVEMBER", L"DECEMBER"};
-  const wchar_t *weekdays[] = {L"SUNDAY",   L"MONDAY", L"TUESDAY", L"WEDNESDAY",
-                               L"THURSDAY", L"FRIDAY", L"SATURDAY"};
-  int hr = s.format24 ? t.hour : (t.hour % 12 ? t.hour % 12 : 12);
-  std::wstring clock = num(hr, true) + L":" + num(t.minute, true);
-  std::wstring suffix = s.format24 ? L"24 HOUR" : t.hour < 12 ? L"AM" : L"PM";
+  display_locale::Date current{t.year, t.month, t.day};
+  bool format24 = display_locale::is24(s.timeMode);
+  int hr = format24 ? t.hour : (t.hour + 11) % 12 + 1;
+  auto clock = display_locale::timeText(t.hour, t.minute, s.timeMode, -1, true);
+  std::wstring suffix = format24 ? L"24 HOUR" : display_locale::period(t.hour);
   auto date = [&]() {
     if (!s.date)
       return;
-    text(weekdays[weekday(t.year, t.month, t.day)], 24, 34, 414, 56, 38, ac);
-    text(num(t.day) + L" " + months[t.month - 1] + L" " + num(t.year), 24, 94, 414, 58, 34);
+    text(current.weekday(), 24, 34, 414, 56, 38, ac);
+    text(current.line(), 24, 94, 414, 58, 34);
   };
   auto calendar = [&](int top) {
-    text(std::wstring(months[t.month - 1]) + L" " + num(t.year), 30, top, 402, 48, 30, ac);
-    const wchar_t *names[] = {L"M", L"T", L"W", L"T", L"F", L"S", L"S"};
-    int first = (weekday(t.year, t.month, 1) + 6) % 7;
+    text(current.monthTitle(), 30, top, 402, 48, 30, ac);
+    int start = display_locale::firstDay();
+    int first = (weekday(t.year, t.month, 1) + 7 - start) % 7;
     for (int i = 0; i < 7; i++)
-      text(names[i], 28 + i * 58, top + 62, 58, 36, 23, muted);
+      text(display_locale::dayLabel((start + i) % 7), 28 + i * 58, top + 62, 58, 36, 23, muted);
     for (int d = 1; d <= days(t.year, t.month); d++) {
       int cell = first + d - 1, x = 28 + (cell % 7) * 58, y = top + 110 + (cell / 7) * 57;
       if (d == t.day)
@@ -115,8 +114,7 @@ inline Scene layout(const Snapshot &t, const Config &s) {
     int centers[] = {450, 1000, 1550};
     int nums[] = {hr, t.minute, s.seconds ? t.second : t.day};
     const wchar_t *labels[] = {L"HOURS", L"MINUTES", s.seconds ? L"SECONDS" : L"DAY OF MONTH"};
-    double progress[] = {(t.hour % (s.format24 ? 24 : 12) + t.minute / 60.) /
-                             (s.format24 ? 24. : 12.),
+    double progress[] = {(t.hour % (format24 ? 24 : 12) + t.minute / 60.) / (format24 ? 24. : 12.),
                          (t.minute + (s.seconds ? t.second / 60. : 0)) / 60.,
                          s.seconds ? t.second / 60. : double(t.day) / days(t.year, t.month)};
     for (int i = 0; i < 3; i++) {
@@ -166,7 +164,7 @@ inline Scene layout(const Snapshot &t, const Config &s) {
         L"UTC" +
         (s.zoneOffset ? std::wstring(s.zoneOffset > 0 ? L"+" : L"") + num(s.zoneOffset) : L"");
     text(zone + L" / SECOND TIME", 30, 574, 402, 42, 24, ac);
-    text(num(total / 60, true) + L":" + num(total % 60, true), 30, 628, 402, 106, 80);
+    text(display_locale::timeText(total / 60, total % 60, s.timeMode), 30, 628, 402, 106, 80);
     sep(788);
     text(L"SYSTEM UPTIME", 30, 836, 402, 44, 24, ac);
     auto h = t.uptime / 3600;

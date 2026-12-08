@@ -63,8 +63,7 @@ constexpr UINT ID_CARD_CPU = 330;
 constexpr UINT ID_CARD_POWER_RESERVED = ID_CARD_CPU + 3;
 constexpr UINT ID_CARD_COOLING = 335;
 constexpr uint32_t CARD_CPU = 1u << 0, CARD_GPU = 1u << 1, CARD_MEMORY = 1u << 2,
-                   CARD_NETWORK = 1u << 4, CARD_COOLING = 1u << 5,
-                   CARD_ALL = 0x3Fu;
+                   CARD_NETWORK = 1u << 4, CARD_COOLING = 1u << 5, CARD_ALL = 0x3Fu;
 
 const char *RSA_N_HEX = "c9b76dbc1d6e340e1720287ec498b528958ed0661a97894d896ebdcd23082451"
                         "b36f6c24885057dadc45687e59621d1361dc268f306a8a7cd3b168486ac5b7ae"
@@ -94,9 +93,9 @@ std::atomic<bool> g_flowRunning{false};
 std::atomic<int> g_flowDesign{0}, g_flowPalette{0}, g_flowSpeed{100}, g_flowDensity{900},
     g_flowGlow{2}, g_flowFps{10};
 std::atomic<uint32_t> g_flowSeed{1741};
-std::atomic<bool> g_wallpaperClock = false, g_clock24 = false, g_clockSeconds = false,
-                  g_clockDate = true;
+std::atomic<bool> g_wallpaperClock = false, g_clockSeconds = false, g_clockDate = true;
 std::atomic<bool> g_clockSensors{false};
+std::atomic<int> g_timeMode{display_locale::System};
 std::atomic<int> g_clockZone{0};
 std::atomic<int> g_clockDesign = 0, g_clockAccent = 0, g_overlayColor = 0;
 std::atomic<COLORREF> g_clockCustomColor{RGB(72, 132, 255)};
@@ -837,7 +836,8 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
               {L"Cobalt accent", L"Magenta accent", L"Amber accent", L"Mint accent", L"Custom…"},
               g_clockAccent);
     g_formatClock =
-        combo(352, 308, 194, 272, {L"12-hour clock", L"24-hour clock"}, g_clock24 ? 1 : 0);
+        combo(352, 308, 194, 272, {L"Windows default", L"12-hour clock", L"24-hour clock"},
+              g_timeMode.load());
     g_customColorButton = CreateWindowW(L"BUTTON", L"Color…", WS_CHILD | BS_OWNERDRAW, 214, 190, 82,
                                         32, h, (HMENU)359, nullptr, nullptr);
     g_seconds = CreateWindowW(L"BUTTON", L"Show seconds", WS_CHILD | BS_AUTOCHECKBOX, 32, 234, 264,
@@ -1011,7 +1011,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
           g_clockAccent = selected;
       }
       if (id == 352)
-        g_clock24 = SendMessageW(g_formatClock, CB_GETCURSEL, 0, 0) == 1;
+        g_timeMode = (int)SendMessageW(g_formatClock, CB_GETCURSEL, 0, 0);
       if (id == 353)
         g_clockSeconds = SendMessageW(g_seconds, BM_GETCHECK, 0, 0) == BST_CHECKED;
       if (id == 354)

@@ -366,7 +366,7 @@ void weatherWorker() {
       neutron_clock::Scene scene;
       if (have)
         scene = neutron_weather::layout(forecast, location.label, now, fetched, g_weatherFahrenheit,
-                                        g_weatherHourly, g_weatherDaily, g_clock24, offline);
+                                        g_weatherHourly, g_weatherDaily, g_timeMode, offline);
       else
         scene = {{0, 24, 40, 414, 70, 36, 0x66c8ff, L"WEATHER UNAVAILABLE"},
                  {0, 24, 300, 414, 80, 30, 0xf5f7fc, location.label},

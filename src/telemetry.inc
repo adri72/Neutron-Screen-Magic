@@ -131,12 +131,10 @@ std::vector<uint8_t> composeTelemetryJpeg(const std::map<std::wstring, double> &
                  line = RGB(43, 49, 61);
   SYSTEMTIME now{};
   GetLocalTime(&now);
-  wchar_t time[32]{}, date[96]{}, day[64]{};
-  GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &now, nullptr, time, 32);
-  GetDateFormatW(LOCALE_USER_DEFAULT, 0, &now, L"dddd", day, 64);
-  CharUpperBuffW(day, (DWORD)wcslen(day));
-  GetDateFormatW(LOCALE_USER_DEFAULT, 0, &now, L"d MMMM yyyy", date, 96);
-  CharUpperBuffW(date, (DWORD)wcslen(date));
+  display_locale::Date current{now.wYear, now.wMonth, now.wDay};
+  auto day = current.weekday();
+  auto date = current.line();
+  auto time = display_locale::timeText(now.wHour, now.wMinute, g_timeMode);
   RECT dayRect{24, 34, g_width - 24, 90};
   dashboardText(dc, day, dayRect, brand, blue, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
   RECT dateRect{24, 94, g_width - 24, 152};

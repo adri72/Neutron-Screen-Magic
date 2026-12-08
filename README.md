@@ -83,7 +83,7 @@ In **Options → Telemetry**, set the refresh interval (1–30 seconds), how lon
 
 ### Clock
 
-Choose a face and select **Apply clock**. Customize the accent color, 12- or 24-hour format, date and seconds. Choose **Custom** to pick a color or enter RGB values.
+Choose a face and select **Apply clock**. Dates and times follow your Windows regional settings. To use a different time format across all modes, change **Windows default** to **12-hour clock** or **24-hour clock**. You can also show the date and seconds. Choose **Custom** to pick a color or enter RGB values.
 
 | Face | What it shows |
 | --- | --- |
