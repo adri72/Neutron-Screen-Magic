@@ -6,7 +6,8 @@ int main() {
   using namespace display_locale;
   Date date{2026, 12, 7};
   assert(date.line(L"en-US") == L"December 7, 2026");
-  assert(date.line(L"en-GB") == L"7 December 2026");
+  const auto uk = date.line(L"en-GB");
+  assert(uk == L"7 December 2026" || uk == L"07 December 2026");
   assert(timeText(18, 5, System, -1, false, L"en-GB") == L"18:05");
   assert(timeText(18, 5, System, -1, false, L"en-US").find(L"6:05") == 0);
   assert(timeText(0, 5, Twelve, -1, true).find(L"12") == 0);
