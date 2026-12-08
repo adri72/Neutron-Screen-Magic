@@ -208,3 +208,32 @@ The clock or forecast stopped updating
 
 Source code and build instructions
 https://github.com/adri72/Neutron-Screen-Magic#build-from-source
+
+Third-party software and licenses
+=================================
+
+artinchip-linux by hevnsnt - USB authentication and JPEG transfer
+    https://github.com/hevnsnt/artinchip-linux
+
+libusb - USB communication
+    https://github.com/libusb/libusb/tree/v1.0.27
+
+LibTomMath - Large integer calculations
+    https://github.com/libtom/libtommath/tree/v1.3.0
+
+stb - Image loading, resizing and saving
+    https://github.com/nothings/stb
+
+LibreHardwareMonitor - Hardware sensor readings
+    https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
+
+.NET - Runtime for the telemetry helper
+    https://github.com/dotnet/runtime
+
+PawnIO - Optional sensor driver, installed separately
+    https://pawnio.eu/
+
+Zadig - WinUSB setup tool, downloaded separately
+    https://zadig.akeo.ie/
+
+https://github.com/adri72/Neutron-Screen-Magic/tree/main/LICENSES

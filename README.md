@@ -136,3 +136,16 @@ bash scripts/build-windows.sh
 The first script downloads the native dependencies and verifies their SHA-256 checksums. The second cross-compiles the C++20 Windows app and publishes the self-contained C# helper into `out/Portable/`.
 
 Both executables use the root [VERSION](VERSION) file. The [release workflow](.github/workflows/release.yml) runs the renderer and Windows checks, then packages and publishes the ZIP.
+
+## Third-party software and licenses
+
+- [artinchip-linux by hevnsnt](https://github.com/hevnsnt/artinchip-linux) — USB authentication and JPEG transfer
+- [libusb](https://github.com/libusb/libusb/tree/v1.0.27) — USB communication
+- [LibTomMath](https://github.com/libtom/libtommath/tree/v1.3.0) — Large integer calculations
+- [stb](https://github.com/nothings/stb) — Image loading, resizing and saving
+- [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6) — Hardware sensor readings
+- [.NET](https://github.com/dotnet/runtime) — Runtime for the telemetry helper
+- [PawnIO](https://pawnio.eu/) — Optional sensor driver, installed separately
+- [Zadig](https://zadig.akeo.ie/) — WinUSB setup tool, downloaded separately
+
+You’ll find the [license texts](LICENSES/) in the repository and the notices for bundled components at the end of the portable README.txt.

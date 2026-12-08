@@ -21,5 +21,12 @@ OUT="$(dirname "$OUTPUT")"
 dotnet publish "$REPO_ROOT/telemetry-helper/NeutronTelemetryHelper.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "$REPO_ROOT/build/helper"
 cp "$REPO_ROOT/build/helper/NeutronTelemetryHelper.exe" "$OUT/"
 cp "$USB/MinGW64/dll/libusb-1.0.dll" "$OUT/"
-cp "$REPO_ROOT/README.txt" "$REPO_ROOT/THIRD-PARTY-NOTICES.txt" "$OUT/"
+{
+  cat "$REPO_ROOT/README.txt"
+  for license in "$REPO_ROOT"/LICENSES/*.txt; do
+    [[ "$license" == */PawnIO-* ]] && continue
+    printf '\r\n===== %s =====\r\n\r\n' "$(basename "$license")"
+    sed 's/\r*$/\r/' "$license"
+  done
+} > "$OUT/README.txt"
 echo "Built portable runtime in $OUT"

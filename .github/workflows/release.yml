@@ -66,6 +66,8 @@ jobs:
         run: |
           version=$(cat VERSION)
           zip="NeutronScreenMagic-$version-Portable.zip"
-          (cd out/Portable && zip -q "../../$zip" *.exe *.dll *.txt)
-          unzip -p "$zip" README.txt | cmp README.txt -
+          (cd out/Portable && zip -q "../../$zip" *.exe *.dll README.txt)
+          unzip -p "$zip" README.txt > packaged.txt
+          cmp -n "$(wc -c < README.txt)" README.txt packaged.txt
+          grep -Fq '===== libusb-COPYING.txt =====' packaged.txt
           gh release create "v$version" "$zip" --target "$GITHUB_SHA" --title "Neutron Screen Magic $version" --generate-notes
