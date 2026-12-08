@@ -135,7 +135,15 @@ bash scripts/build-windows.sh
 
 The first script downloads the native dependencies and verifies their SHA-256 checksums. The second cross-compiles the C++20 Windows app and publishes the self-contained C# helper into `out/Portable/`.
 
-Both executables use the root [VERSION](VERSION) file. The [release workflow](.github/workflows/release.yml) runs the renderer and Windows checks, then packages and publishes the ZIP.
+Both executables use the root [VERSION](VERSION) file. To publish a release, the maintainer updates `VERSION` and runs [Build and release portable app](https://github.com/adri72/Neutron-Screen-Magic/actions/workflows/release.yml) manually on `main`. The ZIP is published only after the checks pass.
+
+## Contributing
+
+Fork the repository and open a pull request against `main`. See the [contribution guide](CONTRIBUTING.md) for testing and submission details.
+
+## License
+
+Neutron Screen Magic is available under the [MIT License](LICENSE). Third-party components retain their own licenses.
 
 ## Third-party software and licenses
 

@@ -1,0 +1,55 @@
+name: Build and test
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/checks.yml']
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check renderers
+        run: |
+          for suite in clock flow weather; do
+            g++ -O2 -std=c++17 "src/tests/${suite}_test.cpp" -o "/tmp/$suite"
+            "/tmp/$suite" src/tests/fixtures/weather.json
+          done
+      - run: bash scripts/fetch-build-deps.sh
+      - run: bash scripts/build-windows.sh
+      - name: Compile Windows daylight-saving regression test
+        run: .deps/llvm-mingw/bin/x86_64-w64-mingw32-clang++ src/tests/weather_zone_test.cpp -licu -static -o out/weather-zone-test.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: out/
+  smoke:
+    runs-on: windows-latest
+    needs: build
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-build
+      - name: Check regional formats, city time zones and single-instance startup
+        shell: pwsh
+        run: |
+          ./weather-zone-test.exe
+          if ($LASTEXITCODE -ne 0) { throw "Locale or time-zone regression" }
+          $exe = Resolve-Path Portable/NeutronScreenMagic.exe
+          $app = Start-Process $exe -PassThru
+          try {
+            if (!$app.WaitForInputIdle(15000)) { throw "Main window did not initialize" }
+            $second = Start-Process $exe -PassThru
+            if (!$second.WaitForExit(10000) -or $second.ExitCode -ne 0 -or $app.HasExited) { throw "Second instance failed" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }

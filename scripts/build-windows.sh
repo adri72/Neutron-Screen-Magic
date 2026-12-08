@@ -23,6 +23,8 @@ cp "$REPO_ROOT/build/helper/NeutronTelemetryHelper.exe" "$OUT/"
 cp "$USB/MinGW64/dll/libusb-1.0.dll" "$OUT/"
 {
   cat "$REPO_ROOT/README.txt"
+  printf '\r\n===== MIT License =====\r\n\r\n'
+  sed 's/\r*$/\r/' "$REPO_ROOT/LICENSE"
   for license in "$REPO_ROOT"/LICENSES/*.txt; do
     [[ "$license" == */PawnIO-* ]] && continue
     printf '\r\n===== %s =====\r\n\r\n' "$(basename "$license")"
