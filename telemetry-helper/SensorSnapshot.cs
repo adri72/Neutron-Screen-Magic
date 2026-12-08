@@ -50,6 +50,7 @@ sealed record SensorSnapshot(
         var boards = new[] { HardwareType.Motherboard, HardwareType.SuperIO, HardwareType.Cooler };
         var os = OsTelemetry.Sample();
 
+        // Board header numbers vary. Leave unnamed CPU candidates in Cooling.
         var cpuFanSensor = sensors.FirstOrDefault(sensor => boards.Contains(sensor.Hardware.HardwareType) &&
             sensor.SensorType == SensorType.Fan && sensor.Name.Contains("CPU", StringComparison.OrdinalIgnoreCase));
         var gpuFanSensor = FindSensor(gpu, SensorType.Fan, "GPU Fan", "Fan");

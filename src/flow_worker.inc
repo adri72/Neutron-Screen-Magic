@@ -11,7 +11,7 @@ void flowWorker() {
   neutron_flow::Field field(std::max(1, g_width / 2), std::max(1, g_height / 2));
   rememberMode(4);
   auto previous = std::chrono::steady_clock::now(), report = previous;
-  while (!g_stopTelemetry) {
+  while (!g_stopRequested) {
     auto frameStart = std::chrono::steady_clock::now();
     neutron_flow::Settings config;
     config.design = g_flowDesign.load();
@@ -45,7 +45,7 @@ void flowWorker() {
     }
     auto deadline =
         frameStart + std::chrono::microseconds(1000000 / std::clamp(g_flowFps.load(), 5, 30));
-    while (!g_stopTelemetry && std::chrono::steady_clock::now() < deadline)
+    while (!g_stopRequested && std::chrono::steady_clock::now() < deadline)
       std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
   closeDisplay();

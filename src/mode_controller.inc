@@ -16,7 +16,7 @@ void runPendingAction(HWND window) {
     return;
   if (g_worker.joinable())
     g_worker.join(); // Cleanup completed before g_busy cleared.
-  g_stopTelemetry = false;
+  g_stopRequested = false;
   g_telemetryPaused = false;
   g_shouldMaintain = false;
   if (action == PendingAction::Exit) {
@@ -68,7 +68,7 @@ void requestAction(HWND window, PendingAction action) {
     g_weatherSearchStop = true;
     cancelWeatherHttp(g_weatherSearchHttp);
   }
-  g_stopTelemetry = true;
+  g_stopRequested = true;
   cancelWeatherHttp(g_weatherForecastHttp);
   SetTimer(window, transitionTimer, 50, nullptr);
   runPendingAction(window);

@@ -397,8 +397,6 @@ void stopTelemetryHelper() {
   DeleteFileW((output + L".tmp").c_str());
 }
 
-void closeDisplay();
-
 void telemetryWorker() {
   g_telemetryRunning = true;
   std::wstring error, output = telemetryFilePath();
@@ -411,9 +409,9 @@ void telemetryWorker() {
     PostMessageW(g_main, WM_TELEMETRY_STOPPED, 0, 0);
     return;
   }
-  for (int i = 0; i < 20 && !g_stopTelemetry && !std::filesystem::exists(output); i++)
+  for (int i = 0; i < 20 && !g_stopRequested && !std::filesystem::exists(output); i++)
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
-  if (g_stopTelemetry) {
+  if (g_stopRequested) {
     stopTelemetryHelper();
     g_telemetryRunning = false;
     g_busy = false;
@@ -430,12 +428,12 @@ void telemetryWorker() {
     return;
   }
   rememberMode(2);
-  while (!g_stopTelemetry) {
+  while (!g_stopRequested) {
     if (g_telemetryPaused) {
       postStatus(L"Telemetry paused. The final dashboard frame remains on screen.");
-      while (g_telemetryPaused && !g_stopTelemetry)
+      while (g_telemetryPaused && !g_stopRequested)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      if (g_stopTelemetry)
+      if (g_stopRequested)
         break;
     }
     auto revision = g_dashboardRevision.load();
@@ -447,7 +445,7 @@ void telemetryWorker() {
     postStatus(fresh ? L"Current Mode: Telemetry"
                      : L"Current Mode: Telemetry (sensors unavailable)");
     for (int i = 0;
-         i < g_refreshSeconds * 10 && !g_stopTelemetry && g_dashboardRevision.load() == revision;
+         i < g_refreshSeconds * 10 && !g_stopRequested && g_dashboardRevision.load() == revision;
          i++)
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }

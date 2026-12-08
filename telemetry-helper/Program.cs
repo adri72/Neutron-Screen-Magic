@@ -45,6 +45,7 @@ try
         {
             computer.Accept(visitor);
             var snapshot = SensorSnapshot.Read(computer);
+            // Replace the whole INI so the display never reads a half-written sample.
             var tempPath = outputPath + ".tmp";
             File.WriteAllText(tempPath, snapshot.ToIni(), Encoding.Unicode);
             File.Move(tempPath, outputPath, true);
@@ -57,7 +58,6 @@ try
         try { await Task.Delay(TimeSpan.FromSeconds(1), stop.Token); }
         catch (OperationCanceledException) { }
     }
-
 }
 finally
 {

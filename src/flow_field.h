@@ -6,7 +6,6 @@
 #include <random>
 #include <vector>
 
-// Platform-independent native particle renderer. No browser, GPU API, or runtime.
 namespace neutron_flow {
 struct Settings {
   int design = 0, palette = 0, density = 900, glow = 2;
@@ -166,7 +165,6 @@ public:
     for (auto &p : particles) {
       p.age += dt;
       float nx = p.x / width, ny = p.y / width;
-      // Curl-like harmonic field: broad rivers, eddies and slowly changing paths.
       float a = std::sin(nx * 5.2f + offsets[0] + phase) * 1.5f +
                 std::cos(ny * 3.1f + offsets[1] - phase * .7f) * 1.3f +
                 std::sin((nx + ny) * 2.4f + offsets[2] + phase * .4f);

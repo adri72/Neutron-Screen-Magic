@@ -1,4 +1,3 @@
-// Clock rendering uses Windows GDI and the existing JPEG encoder.
 std::vector<uint8_t> composeClockFrame(const std::vector<uint8_t> &wallpaper, int design,
                                        bool overlay) {
   BITMAPINFO bi{};
@@ -198,7 +197,7 @@ void clockWorker(bool overlay, std::wstring image, int imageMode) {
   long long previous = -1;
   uint64_t revision = ~0ull, sensorTick = ~0ull;
   bool sensorAttempted = false;
-  while (!g_stopTelemetry) {
+  while (!g_stopRequested) {
     bool wantsSensors = !overlay && g_clockDesign == 1 && g_clockSensors;
     if (!wantsSensors && g_helperProcess) {
       stopTelemetryHelper();

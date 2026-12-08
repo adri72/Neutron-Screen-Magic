@@ -285,7 +285,7 @@ void weatherWorker() {
   long long fetched = 0, nextFetch = 0, minute = -1;
   uint64_t revision = ~0ull;
   auto cache = std::filesystem::path(directoryOfExe()) / L"weather-cache.json";
-  while (!g_stopTelemetry) {
+  while (!g_stopRequested) {
     auto location = weatherLocation();
     auto now = (long long)std::time(nullptr);
     bool changed = selected.label != location.label || selected.latitude != location.latitude ||
@@ -325,7 +325,7 @@ void weatherWorker() {
             L"day,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code,is_"
             L"day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
             L"weather_code&forecast_days=8&timezone=auto&timeformat=unixtime";
-        auto json = weatherGet(L"api.open-meteo.com", path, g_weatherForecastHttp, g_stopTelemetry);
+        auto json = weatherGet(L"api.open-meteo.com", path, g_weatherForecastHttp, g_stopRequested);
         auto parsed = neutron_weather::parse(json);
         forecast = std::move(parsed);
         have = true;
@@ -350,7 +350,7 @@ void weatherWorker() {
         }
         postStatus(L"Current Mode: Weather (" + location.label + L")");
       } catch (...) {
-        if (g_stopTelemetry)
+        if (g_stopRequested)
           break;
         offline = true;
         nextFetch = now + 60;
@@ -359,7 +359,7 @@ void weatherWorker() {
       }
       minute = -1;
     }
-    if (g_stopTelemetry)
+    if (g_stopRequested)
       break;
     auto current = g_dashboardRevision.load();
     if (minute != now / 60 || revision != current) {
@@ -381,7 +381,7 @@ void weatherWorker() {
       minute = now / 60;
       revision = current;
     }
-    for (int i = 0; i < 5 && !g_stopTelemetry; i++)
+    for (int i = 0; i < 5 && !g_stopRequested; i++)
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   closeDisplay();

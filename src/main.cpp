@@ -59,13 +59,11 @@ constexpr UINT ID_FLOW_MODE = 111;
 constexpr UINT ID_WEATHER_MODE = 112;
 constexpr UINT WM_WEATHER_SEARCH = WM_APP + 9;
 constexpr UINT ID_CARD_CPU = 330;
-constexpr UINT ID_CARD_GPU = 331;
-constexpr UINT ID_CARD_MEMORY = 332;
-constexpr UINT ID_CARD_POWER = 333;
-constexpr UINT ID_CARD_NETWORK = 334;
+// VisibleCards is persisted in settings.ini. Bit 3 belonged to the former Power card.
+constexpr UINT ID_CARD_POWER_RESERVED = ID_CARD_CPU + 3;
 constexpr UINT ID_CARD_COOLING = 335;
 constexpr uint32_t CARD_CPU = 1u << 0, CARD_GPU = 1u << 1, CARD_MEMORY = 1u << 2,
-                   CARD_POWER = 1u << 3, CARD_NETWORK = 1u << 4, CARD_COOLING = 1u << 5,
+                   CARD_NETWORK = 1u << 4, CARD_COOLING = 1u << 5,
                    CARD_ALL = 0x3Fu;
 
 const char *RSA_N_HEX = "c9b76dbc1d6e340e1720287ec498b528958ed0661a97894d896ebdcd23082451"
@@ -134,7 +132,7 @@ bool g_displayPresent = false;
 std::wstring g_settingsPath;
 std::atomic<bool> g_busy{false};
 std::thread g_worker;
-std::atomic<bool> g_stopTelemetry{false};
+std::atomic<bool> g_stopRequested{false};
 std::atomic<bool> g_telemetryRunning{false};
 std::atomic<bool> g_telemetryPaused{false};
 std::atomic<int> g_detectedFanCount{0}, g_activeFanCount{0};
@@ -145,9 +143,11 @@ libusb_context *g_usb{};
 libusb_device_handle *g_dev{};
 int g_width = 462, g_height = 1920, g_format = 0x10;
 int g_displayMode = 0;
+// Selecting a tab changes the controls. Switching tabs alone leaves the display unchanged.
 int g_operationMode = 0;
 std::atomic<int> g_refreshSeconds = 3;
 std::atomic<int> g_fanPageSeconds = 6;
+// Startup state is one-based so zero can mean no saved mode.
 int g_lastActiveState = 0;
 int g_optionsTab = 0;
 bool g_startWithWindows = false;
@@ -273,16 +273,6 @@ std::wstring exePath() {
 std::wstring directoryOfExe() { return std::filesystem::path(exePath()).parent_path().wstring(); }
 
 #include "settings.inc"
-
-std::string utf8(const std::wstring &s) {
-  if (s.empty())
-    return {};
-  int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), -1, nullptr, 0, nullptr, nullptr);
-  std::string out(n, 0);
-  WideCharToMultiByte(CP_UTF8, 0, s.c_str(), -1, out.data(), n, nullptr, nullptr);
-  out.pop_back();
-  return out;
-}
 
 void postStatus(const std::wstring &s) {
   auto *p = new std::wstring(s);
@@ -443,9 +433,9 @@ std::vector<uint8_t> composeJpeg(const std::wstring &path, int mode) {
 bool transmitJpeg(const std::vector<uint8_t> &jpg) {
   Header h{FRAME_MAGIC, static_cast<uint32_t>(jpg.size()), 0, static_cast<uint16_t>(g_format), 0,
            FRAME_MAGIC};
-  bool ok = !g_stopTelemetry && bulkOut(&h, sizeof h, 10000);
+  bool ok = !g_stopRequested && bulkOut(&h, sizeof h, 10000);
   for (size_t pos = 0; ok && pos < jpg.size(); pos += 262144)
-    ok = !g_stopTelemetry &&
+    ok = !g_stopRequested &&
          bulkOut(jpg.data() + pos, static_cast<int>(std::min<size_t>(262144, jpg.size() - pos)),
                  10000);
   return ok;
@@ -459,14 +449,14 @@ void closeDisplay();
 
 bool awaitDisplay(std::wstring &error) {
   closeDisplay();
-  while (!g_stopTelemetry) {
+  while (!g_stopRequested) {
     if (connectDisplay(error))
       return true;
     closeDisplay();
     if (!g_autoReconnect)
       break;
     postStatus(error);
-    for (int i = 0; i < 20 && !g_stopTelemetry && g_autoReconnect; ++i)
+    for (int i = 0; i < 20 && !g_stopRequested && g_autoReconnect; ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
     if (!g_autoReconnect)
       break;
@@ -478,7 +468,7 @@ bool awaitDisplay(std::wstring &error) {
 bool deliverFrame(const std::vector<uint8_t> &jpg) {
   if (jpg.empty())
     return false;
-  while (!g_stopTelemetry) {
+  while (!g_stopRequested) {
     if (g_dev && transmitJpeg(jpg)) {
       std::lock_guard<std::mutex> guard(g_frameMutex);
       g_lastFrameJpeg = jpg;
@@ -488,9 +478,9 @@ bool deliverFrame(const std::vector<uint8_t> &jpg) {
     if (!g_autoReconnect)
       break;
     postStatus(L"Waiting for the display to reconnect…");
-    for (int i = 0; i < 20 && !g_stopTelemetry && g_autoReconnect; ++i)
+    for (int i = 0; i < 20 && !g_stopRequested && g_autoReconnect; ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    if (g_stopTelemetry || !g_autoReconnect)
+    if (g_stopRequested || !g_autoReconnect)
       break;
     std::wstring error;
     if (!awaitDisplay(error))
@@ -707,7 +697,7 @@ void updateOperatingModeUi() {
     ShowWindow(GetDlgItem(g_main, i), wallpaper ? SW_SHOW : SW_HIDE);
   for (int i = 0; i < 6; i++)
     if (g_cardToggles[i])
-      ShowWindow(g_cardToggles[i], g_operationMode != 1 || i == 3 ? SW_HIDE : SW_SHOW);
+      ShowWindow(g_cardToggles[i], g_operationMode != 1 ? SW_HIDE : SW_SHOW);
   for (auto c : {g_design, g_accent, g_formatClock, g_seconds, g_date, g_clockSensorsControl,
                  g_clockZoneControl, g_customColorButton})
     ShowWindow(c, g_operationMode == 2 ? SW_SHOW : SW_HIDE);
@@ -890,8 +880,10 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     for (int i = 0; i < 4; i++)
       CreateWindowW(L"BUTTON", modes[i], WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 32 + i * 137, 256,
                     125, 40, h, (HMENU)(INT_PTR)(201 + i), nullptr, nullptr);
-    const wchar_t *cards[] = {L"CPU", L"GPU", L"Memory", L"Power", L"Network", L"Cooling"};
+    const wchar_t *cards[] = {L"CPU", L"GPU", L"Memory", nullptr, L"Network", L"Cooling"};
     for (int i = 0; i < 6; i++) {
+      if (!cards[i])
+        continue;
       int slot = i > 3 ? i - 1 : i;
       int x = 32 + (slot % 3) * 184, y = 148 + (slot / 3) * 64;
       g_cardToggles[i] = CreateWindowW(L"BUTTON", cards[i], WS_CHILD | BS_OWNERDRAW, x, y, 172, 50,
@@ -1058,6 +1050,8 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         InvalidateRect(GetDlgItem(h, i), nullptr, TRUE);
     }
     if (LOWORD(w) >= ID_CARD_CPU && LOWORD(w) <= ID_CARD_COOLING) {
+      if (LOWORD(w) == ID_CARD_POWER_RESERVED)
+        return 0;
       int index = LOWORD(w) - ID_CARD_CPU;
       uint32_t bit = 1u << index;
       uint32_t cards = g_visibleCards.load();
@@ -1251,7 +1245,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     MSG pending;
     while (PeekMessageW(&pending, h, WM_WEATHER_SEARCH, WM_WEATHER_SEARCH, PM_REMOVE))
       delete reinterpret_cast<WeatherSearchResult *>(pending.lParam);
-    g_stopTelemetry = true;
+    g_stopRequested = true;
     cancelWeatherHttp(g_weatherForecastHttp);
     if (g_worker.joinable())
       g_worker.join();
